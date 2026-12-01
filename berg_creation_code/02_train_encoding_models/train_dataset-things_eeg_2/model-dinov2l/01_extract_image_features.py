@@ -11,6 +11,9 @@ things_eeg_2_dir : str
 berg_dir : str
     Directory of the Brain Encoding Response Generator (BERG).
     https://github.com/gifale95/BERG
+n_gpus : int
+    Number of GPUs across which the image features (and PCA weights) are
+    split.
 
 """
 
@@ -27,9 +30,10 @@ from enum import Enum
 # Input arguments
 # =============================================================================
 parser = argparse.ArgumentParser()
-parser.add_argument('--model', type=str, default='dinov2')
+parser.add_argument('--model', type=str, default='dinov2l')
 parser.add_argument('--things_eeg_2_dir', default='/localscratch/giffordale95/things_eeg_2', type=str)
 parser.add_argument('--berg_dir', default='/home/giffordale95/projects/brain-encoding-response-generator', type=str)
+parser.add_argument('--n_gpus', type=int, default=2)
 args, _ = parser.parse_known_args()
 
 print('>>> Extract image features <<<')
@@ -40,8 +44,13 @@ for key, val in vars(args).items():
 # Set random seed for reproducible results
 seed = 20200220
 
-# Check for GPU
-device = 'cuda' if torch.cuda.is_available() else 'cpu'
+# Check for GPUs. The image features (and PCA weights) are split across n_gpus
+# GPUs by feature columns, and the DINOv2 model runs on the first GPU
+if torch.cuda.is_available():
+    assert args.n_gpus <= torch.cuda.device_count()
+    devices = [f'cuda:{g}' for g in range(args.n_gpus)]
+else:
+    devices = ['cpu'] * args.n_gpus
 
 
 # =============================================================================
@@ -91,7 +100,7 @@ class DINOv2Config(Enum):
 
 # Load the DINOv2 model
 model = torch.hub.load('facebookresearch/dinov2', 'dinov2_vitl14')
-model.to(device)
+model.to(devices[0])
 model.eval()
 
 # Model size information
@@ -104,18 +113,18 @@ blocks_to_take = list(range(1, n_blocks, 2))
 assert (n_blocks, n_features) == DINOv2Config['dinov2_vitl14'].value
 
 # DINOv2 uses the ImageNet-1k statistics for input normalization
-imagenet_mean = torch.tensor([0.485, 0.456, 0.406], device=device).view(
+imagenet_mean = torch.tensor([0.485, 0.456, 0.406], device=devices[0]).view(
     1, 3, 1, 1)
-imagenet_std = torch.tensor([0.229, 0.224, 0.225], device=device).view(
+imagenet_std = torch.tensor([0.229, 0.224, 0.225], device=devices[0]).view(
     1, 3, 1, 1)
 
 
 # =============================================================================
-# Activation extraction functions # !!!
+# Activation extraction functions
 # =============================================================================
 def extract_dinov2l_activations(images, model, blocks_to_take, patch_size,
-    n_features, imagenet_mean, imagenet_std, device, batch_size, feature_dtype,
-    final_norm):
+    n_features, imagenet_mean, imagenet_std, devices, batch_size,
+    feature_dtype, final_norm):
     """Extract the unpooled token activations of the given transformer blocks.
  
     Every block of a plain ViT preserves both the token count and the embedding
@@ -138,8 +147,9 @@ def extract_dinov2l_activations(images, model, blocks_to_take, patch_size,
         Per-channel normalization mean, of shape (1, 3, 1, 1).
     imagenet_std : torch.Tensor
         Per-channel normalization standard deviation, of shape (1, 3, 1, 1).
-    device : torch.device
-        Device on which the model runs.
+    devices : list of str
+        Devices across which the activations are split, by feature columns.
+        The model runs on the first one.
     batch_size : int
         Number of images per forward pass.
     feature_dtype : torch.dtype
@@ -149,9 +159,10 @@ def extract_dinov2l_activations(images, model, blocks_to_take, patch_size,
  
     Returns
     -------
-    block_features : torch.Tensor
-        Activations of shape (n_images, n_tokens * n_features, n_blocks),
-        stored on the device.
+    block_features : list of torch.Tensor
+        Flattened activations of shape (n_images, n_tokens * n_features *
+        n_blocks), split into one contiguous chunk of feature columns per
+        device (and stored on that device).
  
     """
  
@@ -160,13 +171,16 @@ def extract_dinov2l_activations(images, model, blocks_to_take, patch_size,
     n_tokens = 1 + (images.shape[1] // patch_size) * (images.shape[2] //
         patch_size)
  
-    # The activations are stored on the device, so they never occupy the RAM
-    block_features = torch.zeros((n_images, n_tokens * n_features,
-        len(blocks_to_take)), dtype=feature_dtype, device=device)
+    # The activations are stored on the devices, so they never occupy the RAM.
+    # Each device stores a contiguous chunk of the flattened feature columns.
+    bounds = np.linspace(0, n_tokens * n_features * len(blocks_to_take),
+        len(devices) + 1, dtype=int)
+    block_features = [torch.zeros((n_images, bounds[g+1] - bounds[g]),
+        dtype=feature_dtype, device=devices[g]) for g in range(len(devices))]
  
     for i in tqdm(range(0, n_images, batch_size), leave=False):
         images_batch = torch.from_numpy(np.ascontiguousarray(
-            images[i:i+batch_size])).to(device)
+            images[i:i+batch_size])).to(devices[0])
         # (batch, height, width, channels) uint8 -> (batch, channels, height,
         # width) float32, scaled to [0, 1] and standardized
         images_batch = images_batch.permute(0, 3, 1, 2).float().div_(255)
@@ -184,11 +198,13 @@ def extract_dinov2l_activations(images, model, blocks_to_take, patch_size,
         tokens = [torch.cat((class_token.unsqueeze(1), patch_tokens),
             dim=1).flatten(start_dim=1).to(feature_dtype)
             for patch_tokens, class_token in block_outputs]
-        # Stacking makes the write into block_features contiguous, instead of
-        # one strided write per block.
-        # Shape: (batch, n_tokens * n_features, n_blocks)
-        tokens = torch.stack(tokens, dim=-1)
-        block_features[i:i+len(images_batch)] = tokens
+        # The blocks are stacked along the last dimension and the tokens are
+        # flattened, after which each device receives its chunk of feature
+        # columns.
+        # Shape: (batch, n_tokens * n_features * n_blocks)
+        tokens = torch.stack(tokens, dim=-1).flatten(start_dim=1)
+        for g, features in enumerate(block_features):
+            features[i:i+len(images_batch)] = tokens[:, bounds[g]:bounds[g+1]]
         del images_batch, block_outputs, tokens
  
     return block_features
@@ -197,29 +213,27 @@ def extract_dinov2l_activations(images, model, blocks_to_take, patch_size,
 # =============================================================================
 # Extract the layerwise DINOv2 activations
 # =============================================================================
-# Model parameters. The activations are stored on the GPU as float16: in
-# float32 the training features would take 209 GB (16540 x 3158016 x 4 bytes),
-# more than the 180 GB of a B200, while float16 takes 104 GB, with ample
-# precision for the PCA (which is computed in float32)
+# Model parameters. The activations are stored on the GPUs as float16, split
+# across them by feature columns: with 350 x 350 images (626 tokens) and 12
+# blocks, the training features take 254 GB (16540 x 7692288 x 2 bytes), more
+# than the ~180 GB of one B200. float16 precision is ample for the PCA (which
+# is computed in float32).
 feature_dtype = torch.float16
-batch_size = 64
+batch_size = 100
 final_norm = 1
 
 # Extract the DNN activations for the training images
 features_train = extract_dinov2l_activations(images_train, model,
     blocks_to_take, patch_size, n_features, imagenet_mean,
-    imagenet_std, device, batch_size, feature_dtype, bool(final_norm))
-features_train = features_train.reshape(len(features_train), -1)
-# Shape per block: (n_images, n_tokens * n_features)
-# Shape of dnn_features: (n_images, n_tokens * n_features, n_blocks)
+    imagenet_std, devices, batch_size, feature_dtype, bool(final_norm))
+# List with one array per GPU, of shape: (n_images, n_feat / n_gpus), with
+# n_feat = n_tokens * n_features * n_blocks
 
 # Extract the DNN activations for the testing images
 features_test = extract_dinov2l_activations(images_test, model,
     blocks_to_take, patch_size, n_features, imagenet_mean,
-    imagenet_std, device, batch_size, feature_dtype, bool(final_norm))
-features_test = features_test.reshape(len(features_test), -1)
-# Shape per block: (n_images, n_tokens * n_features)
-# Shape of dnn_features: (n_images, n_tokens * n_features, n_blocks)
+    imagenet_std, devices, batch_size, feature_dtype, bool(final_norm))
+# List with one array per GPU, of shape: (n_images, n_feat / n_gpus)
 
 
 # =============================================================================
@@ -231,30 +245,41 @@ features_test = features_test.reshape(len(features_test), -1)
 # from the eigendecomposition of the (n_train, n_train) Gram matrix of the
 # z-scored training features Z, Z @ Z.T = U @ S**2 @ U.T, as
 # W = Z.T @ U @ S**-1 (i.e., sklearn's components_.T). Everything runs on the
-# GPU, where the features are stored, over chunks of feature columns, so no
+# GPUs, where the features are stored, over chunks of feature columns, so no
 # float32 or z-scored copy of the full training features is ever created.
+# Each GPU holds a contiguous chunk of the feature columns (and later the
+# matching rows of W), so the only data summed across GPUs are the Gram
+# matrices and the testing PC scores.
 del images_train, images_test, model
 
 # PCA parameters
 n_pcs = 250
-chunk_size = 2 ** 15  # Feature columns processed at once on the GPU
-n_train, n_feat = features_train.shape
+chunk_size = 2 ** 15  # Feature columns processed at once on each GPU
+n_train = len(features_train[0])
+n_cols_gpu = max(features.shape[1] for features in features_train)
 
 # Downsample the training features to 250 PCs. First, the z-scoring parameters
 # are computed and the Gram matrix is accumulated, over chunks of feature
-# columns.
-mean = torch.zeros(n_feat, device=device)
-sd = torch.zeros(n_feat, device=device)
-gram = torch.zeros((n_train, n_train), device=device)
-for j in tqdm(range(0, n_feat, chunk_size)):
+# columns. Each GPU processes its own feature columns, in parallel (CUDA calls
+# are asynchronous), and the Gram matrices of all GPUs are then summed.
+mean = [torch.zeros(features.shape[1], device=features.device)
+    for features in features_train]
+sd = [torch.zeros(features.shape[1], device=features.device)
+    for features in features_train]
+gram = [torch.zeros((n_train, n_train), device=features.device)
+    for features in features_train]
+for j in tqdm(range(0, n_cols_gpu, chunk_size)):
     cols = slice(j, j+chunk_size)
-    chunk_train = features_train[:, cols].float()
-    sd[cols], mean[cols] = torch.std_mean(chunk_train, 0, correction=0)
-    # Constant features are left unscaled, as in sklearn's StandardScaler
-    sd[cols][sd[cols] == 0] = 1
-    chunk_train = (chunk_train - mean[cols]) / sd[cols]
-    gram.addmm_(chunk_train, chunk_train.T)
+    for g, features in enumerate(features_train):
+        chunk_train = features[:, cols].float()
+        sd[g][cols], mean[g][cols] = torch.std_mean(chunk_train, 0,
+            correction=0)
+        # Constant features are left unscaled, as in sklearn's StandardScaler
+        sd[g][cols].masked_fill_(sd[g][cols] == 0, 1)
+        chunk_train = (chunk_train - mean[g][cols]) / sd[g][cols]
+        gram[g].addmm_(chunk_train, chunk_train.T)
 del chunk_train
+gram = sum(gram_gpu.to(devices[0]) for gram_gpu in gram)
 
 # Eigendecomposition of the Gram matrix (in float64 for numerical precision),
 # with the eigenvalues (S**2) sorted in descending order
@@ -267,26 +292,40 @@ explained_variance_ratio = (eigval[:n_pcs] / eigval.sum()).cpu().numpy()
 feat_train = (eigvec[:, :n_pcs] * eigval[:n_pcs].sqrt()).float().cpu().numpy()
 # Shape: (n_train, n_pcs)
 
-# PCA weight matrix W = Z.T @ U @ S**-1, built over chunks of feature rows
+# PCA weight matrix W = Z.T @ U @ S**-1, built over chunks of feature rows.
+# Each GPU builds the rows of W of its own feature columns.
 eigvec_scaled = (eigvec[:, :n_pcs] / eigval[:n_pcs].sqrt()).float()
 del eigvec
-pca_weights = torch.zeros((n_feat, n_pcs), device=device)
-for j in tqdm(range(0, n_feat, chunk_size)):
+eigvec_scaled = [eigvec_scaled.to(device) for device in devices]
+pca_weights = [torch.zeros((features.shape[1], n_pcs), device=features.device)
+    for features in features_train]
+for j in tqdm(range(0, n_cols_gpu, chunk_size)):
     cols = slice(j, j+chunk_size)
-    chunk_train = (features_train[:, cols].float() - mean[cols]) / sd[cols]
-    pca_weights[cols] = chunk_train.T @ eigvec_scaled
+    for g, features in enumerate(features_train):
+        chunk_train = ((features[:, cols].float() - mean[g][cols])
+            / sd[g][cols])
+        pca_weights[g][cols] = chunk_train.T @ eigvec_scaled[g]
 del chunk_train, features_train
-# Shape: (n_feat, n_pcs)
+# Shape per GPU: (n_feat / n_gpus, n_pcs)
 
 # Use the PCA weights learned on the training features to downsample the
-# testing features to 250 PCs
-feat_test = ((features_test.float() - mean) / sd) @ pca_weights
-feat_test = feat_test.cpu().numpy()
+# testing features to 250 PCs, summing the projections of the feature columns
+# of all GPUs
+feat_test = 0
+for g, features in enumerate(features_test):
+    feat_test += (((features.float() - mean[g]) / sd[g])
+        @ pca_weights[g]).cpu()
+feat_test = feat_test.numpy()
 # Shape: (n_test, n_pcs)
 
-# Z-scoring parameters and PCA information
-scaler_param = {'mean_': mean.cpu().numpy(), 'scale_': sd.cpu().numpy()}
-pca_param = {'explained_variance_ratio_': explained_variance_ratio}
+# Z-scoring parameters and PCA weights, gathered from all GPUs (in the
+# original feature order)
+scaler_param = {
+    'mean_': torch.cat([mean_gpu.cpu() for mean_gpu in mean]).numpy(),
+    'scale_': torch.cat([sd_gpu.cpu() for sd_gpu in sd]).numpy()
+    }
+pca_weights = torch.cat([weights_gpu.cpu() for weights_gpu in
+    pca_weights]).numpy()
 
 
 # =============================================================================
@@ -301,8 +340,7 @@ save_dir = os.path.join(args.berg_dir, 'encoding_models', 'modality-eeg',
 os.makedirs(save_dir, exist_ok=True)
 weights = {
     'scaler_param': scaler_param,
-    'pca_param': pca_weights.cpu().numpy(),
-    'pca_explained_variance_ratio_': explained_variance_ratio
+    'pca_param': pca_weights
     }
 file_name = 'pca_weights.npy'
 np.save(os.path.join(save_dir, file_name), weights)
@@ -313,3 +351,7 @@ features = {
     'feat_test': feat_test
 }
 np.save(os.path.join(save_dir, 'image_features.npy'), features)
+
+print(explained_variance_ratio.sum())
+print(feat_train.shape)
+print(feat_test.shape)

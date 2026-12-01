@@ -8,22 +8,16 @@
 
 # Create the parameters combinations
 declare -a channels_all
-declare -a pcs_all
 index=0
 for c in 'O' 'P' 'T' 'C' 'F' 'all' ; do
-    for p in '100' '250' '500' '750' '1000' ; do
-        channels_all[$index]=$c
-        pcs_all[$index]=$p
-        ((index=index+1))
-    done
+    channels_all[$index]=$c
+    ((index=index+1))
 done
 
 # Extract the parameters
 echo SLURM_ARRAY_JOB_ID: $SLURM_ARRAY_TASK_ID
 channels=${channels_all[$SLURM_ARRAY_TASK_ID]}
-pcs=${pcs_all[$SLURM_ARRAY_TASK_ID]}
 echo channels: $channels
-echo pcs: $pcs
 
 # Change to the .py script directory
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/03_test_encoding_models/train_dataset-things_eeg_2
@@ -33,4 +27,4 @@ source /home/giffordale95/anaconda3/etc/profile.d/conda.sh
 conda activate berg
 
 # Run the job
-python 02_plot.py --channels $channels --pcs $pcs
+python 02_plot.py --channels $channels
