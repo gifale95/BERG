@@ -232,19 +232,19 @@ class EEGEncodingModel(BaseModelInterface):
         # Linear regression
         n_components = 250
         regression_weights = []
-        for r in range(len(reg_weights['reg_param'])):
+        for r in range(len(reg_weights)):
             reg = LinearRegression()
-            coef_ = np.reshape(reg_weights['reg_param'][f'rep-{r+1}']['coef_'],
+            coef_ = np.reshape(reg_weights[f'rep-{r+1}']['coef_'],
                 (len(self.ch_names), len(self.times), n_components))
             coef_ = coef_[self.channel_indices]
             coef_ = coef_[:,self.selected_timepoints]
             reg.coef_ = np.reshape(coef_, (-1, n_components))
-            intercept_ = np.reshape(reg_weights['reg_param'][f'rep-{r+1}']['intercept_'],
+            intercept_ = np.reshape(reg_weights[f'rep-{r+1}']['intercept_'],
                 (len(self.ch_names), len(self.times)))
             intercept_ = intercept_[self.channel_indices]
             intercept_ = intercept_[:,self.selected_timepoints]
             reg.intercept_ = np.reshape(intercept_, -1)
-            reg.n_features_in_ = reg_weights['reg_param'][f'rep-{r+1}']['n_features_in_']
+            reg.n_features_in_ = reg_weights[f'rep-{r+1}']['n_features_in_']
             regression_weights.append(deepcopy(reg))
             del reg
 
@@ -320,7 +320,7 @@ class EEGEncodingModel(BaseModelInterface):
                     stimulus[idx_start:idx_end])).to(self.device)
                 # (batch, height, width, channels) uint8 -> (batch, channels, height,
                 # width) float32, scaled to [0, 1] and standardized
-                img_batch = img_batch.permute(0, 3, 1, 2).float().div_(255)
+                img_batch = img_batch.float().div_(255)
                 img_batch = (img_batch - imagenet_mean) / imagenet_std
 
                 # Extract features
@@ -333,7 +333,7 @@ class EEGEncodingModel(BaseModelInterface):
                 tokens = [torch.cat((class_token.unsqueeze(1), patch_tokens),
                     dim=1).flatten(start_dim=1).to(torch.float32)
                     for patch_tokens, class_token in block_outputs]
-                tokens = torch.stack(tokens, dim=-1)
+                tokens = torch.stack(tokens, dim=-1).flatten(start_dim=1)
                 tokens = tokens.cpu().numpy()
 
                 # Downsample the features with PCA
