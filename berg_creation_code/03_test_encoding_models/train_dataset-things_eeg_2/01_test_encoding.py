@@ -21,8 +21,8 @@ from scipy.stats import pearsonr
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--subject', type=int, default=1)
-parser.add_argument('--model', type=str, default='vit_b_32')
-parser.add_argument('--berg_dir', default='../brain-encoding-response-generator', type=str)
+parser.add_argument('--model', type=str, default='dinov2l')
+parser.add_argument('--berg_dir', default='/scratch/giffordale95/projects/brain-encoding-response-generator', type=str)
 args, unknown = parser.parse_known_args()
 
 print('>>> Test encoding models <<<')
@@ -58,7 +58,7 @@ eeg_test = np.mean(eeg_test, 1)
 data_dir = os.path.join(args.berg_dir, 'results', 'test_encoding_models',
 	'modality-eeg', 'train_dataset-things_eeg_2', 'model-'+args.model)
 pred_dir = os.path.join(data_dir, 'eeg_test_pred_subject-'+
-	str(args.subject)+'.npy')
+	f'{args.subject:02d}.npy')
 
 eeg_test_pred = np.load(pred_dir)
 
@@ -109,7 +109,6 @@ metadata['encoding_models'] = encoding_models
 # Save the metadata
 save_dir = os.path.join(args.berg_dir, 'encoding_models', 'modality-eeg',
 	'train_dataset-things_eeg_2', 'model-'+args.model, 'metadata')
-if os.path.isdir(save_dir) == False:
-	os.makedirs(save_dir)
-file_name = 'metadata_subject-' + format(args.subject, '02') + '.npy'
+os.makedirs(save_dir, exist_ok=True)
+file_name = f'metadata_subject-{args.subject:02d}.npy'
 np.save(os.path.join(save_dir, file_name), metadata)
