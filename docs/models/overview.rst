@@ -198,6 +198,13 @@ Encoding models trained on neural responses recorded with Electroencephalography
      - Stimuli
      - Encoding accuracy
    * - 🏆
+     - :doc:`model_cards/eeg-things_eeg_2-dinov2l`
+     - Linear mapping of vision DINOv2-large image features onto EEG responses.
+     - THINGS EEG2
+     - Human
+     - Images
+     - `Accuracy plots <https://brain-encoding-response-generator.s3.us-west-2.amazonaws.com/index.html#encoding_models/modality-eeg/train_dataset-things_eeg_2/model-dinov2l/encoding_models_accuracy/>`_
+   * -
      - :doc:`model_cards/eeg-things_eeg_2-vit_b_32`
      - Linear mapping of vision transformer image features onto EEG responses.
      - THINGS EEG2
