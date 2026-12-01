@@ -184,7 +184,7 @@ class EEGEncodingModel(BaseModelInterface):
         """
 
         feature_extractor = torch.hub.load('facebookresearch/dinov2', 'dinov2_vitl14')
-        feature_extractor.to(devices[0])
+        feature_extractor.to(device)
         feature_extractor.eval()
 
         return feature_extractor
