@@ -20,7 +20,7 @@ dependencies = [
     "av",
     "h5py",
     "joblib",
-    "nibabel",
+    "nibabel!=5.5.0",  # 5.5.0 can't load hcp_utils' CIFTI file (needed by mosaic-dataset); fixed upstream in nipy/nibabel#1628
     "nilearn",
     "numpy",
     "Pillow",
