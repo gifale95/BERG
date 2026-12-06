@@ -1,5 +1,5 @@
 =========================
-eeg-things_eeg_2-alexnet
+eeg-things_eeg_2-dinov2l
 =========================
 
 Model Summary
