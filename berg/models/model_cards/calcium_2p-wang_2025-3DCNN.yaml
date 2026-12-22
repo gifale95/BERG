@@ -48,7 +48,8 @@ description: |
   **Stimuli.** Visual stimuli consist primarily of natural videos presented during each session.
   Although the exact video clips and temporal segments differ across sessions, all training stimuli
   are drawn from the same class of natural videos and share similar statistical
-  properties. No task labels or semantic annotations are used.
+  properties. No task labels or semantic annotations are used. The model takes video at about 30 frames per second,
+  so each frame covers about 33 ms of stimulus.
 
   **Model training.** During foundation training, all model components (perspective, modulation,
   core, and readout) were trained end-to-end on natural video data pooled across the 8 foundation
@@ -113,6 +114,7 @@ input:
     - Batch of videos: shape [n_batches, n_frames, height, width]
   constraints:
     - "Frame values should be integers in range [0, 255]."
+    - "The model should take videos at about 30 frames per second."
 
 # Output information
 output:
@@ -158,7 +160,7 @@ output:
     - name: "n_batches"
       description: "Number of batches chosen for inference"
     - name: "n_frames"
-      description: "Number of video frames in the sequence"
+      description: "Number of video frames in the sequence (each corresponding to ~33 seconds of video)"
     - name: "n_neurons"
       description: "Number of neurons in the selected session/scan and ROI"
 
