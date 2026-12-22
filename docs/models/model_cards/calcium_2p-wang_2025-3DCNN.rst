@@ -63,7 +63,8 @@ mouse, rather than a single readout spanning multiple sessions or animals.
 **Stimuli.** Visual stimuli consist primarily of natural videos presented during each session.
 Although the exact video clips and temporal segments differ across sessions, all training stimuli
 are drawn from the same class of natural videos and share similar statistical
-properties. No task labels or semantic annotations are used.
+properties. No task labels or semantic annotations are used. The model takes video at about 30 frames
+per second, so each frame covers about 33 ms of stimulus.
 
 **Model training.** During foundation training, all model components (perspective, modulation,
 core, and readout) were trained end-to-end on natural video data pooled across the 8 foundation
@@ -84,8 +85,8 @@ retinotopic organization of mouse visual cortex. Readout feature weights form a 
 embedding for each neuron that can be related to anatomical and physiological properties.
 
 **Output.** The model predicts time-resolved neural activity traces for excitatory neurons in
-mouse visual cortex, aligned to video frames and suitable for analyses of tuning, generalization,
-and structure–function relationships.
+mouse visual cortex, aligned to video frames (~33 ms per frame) and suitable for analyses of tuning,
+generalization, and structure–function relationships.
 
 Metadata
 --------
@@ -154,6 +155,7 @@ Input
        | - Batch of videos: shape [n_batches, n_frames, height, width]
    * - Constraints
      - * Frame values should be integers in range [0, 255].
+     - * The model should take videos at about 30 frames per second (i.e., 30 Hz).
 
 Output
 ------
@@ -203,7 +205,7 @@ Output
        |   - Session 9, Scan 6:  5,130 neurons
    * - Dimensions
      - | **n_batches**: Number of batches chosen for inference
-       | **n_frames**: Number of video frames in the sequence
+       | **n_frames**: Number of video frames in the sequence (each corresponding to ~33 seconds of video)
        | **n_neurons**: Number of neurons in the selected session/scan and ROI
 
 Parameters
