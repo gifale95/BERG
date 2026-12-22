@@ -70,8 +70,8 @@ description: |
   embedding for each neuron that can be related to anatomical and physiological properties.
 
   **Output.** The model predicts time-resolved neural activity traces for excitatory neurons in
-  mouse visual cortex, aligned to video frames and suitable for analyses of tuning, generalization,
-  and structure–function relationships.
+  mouse visual cortex, aligned to video frames (~33 ms per frame) and suitable for analyses of
+  tuning, generalization, and structure–function relationships.
 
 
 
@@ -114,7 +114,7 @@ input:
     - Batch of videos: shape [n_batches, n_frames, height, width]
   constraints:
     - "Frame values should be integers in range [0, 255]."
-    - "The model should take videos at about 30 frames per second."
+    - "The model should take videos at about 30 frames per second (i.e., 30 Hz)."
 
 # Output information
 output:
