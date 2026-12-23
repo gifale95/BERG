@@ -93,8 +93,8 @@ from tqdm import tqdm
 from sklearn.svm import SVC
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--neural_data_type', type=str, default='human_eeg')
-parser.add_argument('--encoding_model', type=str, default='eeg-things_eeg_2-dinov2l')
+parser.add_argument('--neural_data_type', type=str, default='human_fmri')
+parser.add_argument('--encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
 parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
 parser.add_argument('--human_eeg_subject', type=int, default=1)
 parser.add_argument('--human_fmri_ncsnr_threshold', default=0.2, type=float)
@@ -259,6 +259,9 @@ if args.neural_data_type == 'human_eeg':
     # (Image conditions × Image conditions × EEG time points)
     rdms = np.zeros((len(eeg), len(eeg), eeg.shape[3]), dtype=np.float32)
 
+    # Get the RDM lower triangle indices
+    tril_idx = np.tril_indices(len(rdms), k=-1)
+
     # Create the RDMs through pairwise decoding
     # Loop over EEG time points and images
     for t in tqdm(range(eeg.shape[3])):
@@ -291,7 +294,7 @@ if args.neural_data_type == 'human_eeg':
 
     # Save the RDMs
     data = {
-        'rdms': rdms,
+        'rdms': rdms[tril_idx],
         'metadata': insilico_resp['metadata']
         }
     save_dir = os.path.join(args.berg_dir,
