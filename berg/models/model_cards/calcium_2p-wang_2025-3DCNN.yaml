@@ -5,7 +5,7 @@ modality: Two-photon calcium imaging
 training_dataset: Wang et al., 2025
 species: Mouse
 stimuli: Videos 
-model_type: Spatiotemporal convolutional neural network (3D CNN + ConvLSTM)
+model_type: Spatiotemporal convolutional neural network (3D CNN + CvT-LSTM)
 creator: Tolias Lab (Wang et al., Nature 2025)
 
 # General description of the model
@@ -160,7 +160,7 @@ output:
     - name: "n_batches"
       description: "Number of batches chosen for inference"
     - name: "n_frames"
-      description: "Number of video frames in the sequence (each corresponding to ~33 seconds of video)"
+      description: "Number of video frames in the sequence (each corresponding to ~33 ms of video)"
     - name: "n_neurons"
       description: "Number of neurons in the selected session/scan and ROI"
 
