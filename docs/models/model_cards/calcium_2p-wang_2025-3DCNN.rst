@@ -18,7 +18,7 @@ Model Summary
    * - Stimuli
      - Videos
    * - Model Type
-     - Spatiotemporal convolutional neural network (3D CNN + ConvLSTM)
+     - Spatiotemporal convolutional neural network (3D CNN + CvT-LSTM)
    * - Creator
      - Tolias Lab (Wang et al., Nature 2025)
 
@@ -205,7 +205,7 @@ Output
        |   - Session 9, Scan 6:  5,130 neurons
    * - Dimensions
      - | **n_batches**: Number of batches chosen for inference
-       | **n_frames**: Number of video frames in the sequence (each corresponding to ~33 seconds of video)
+       | **n_frames**: Number of video frames in the sequence (each corresponding to ~33 ms of video)
        | **n_neurons**: Number of neurons in the selected session/scan and ROI
 
 Parameters
