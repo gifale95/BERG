@@ -48,8 +48,8 @@ description: |
   **Stimuli.** Visual stimuli consist primarily of natural videos presented during each session.
   Although the exact video clips and temporal segments differ across sessions, all training stimuli
   are drawn from the same class of natural videos and share similar statistical
-  properties. No task labels or semantic annotations are used. The model takes video at about 30 frames per second,
-  so each frame covers about 33 ms of stimulus.
+  properties. No task labels or semantic annotations are used. The model takes video at about 30 frames
+  per second, so each frame covers about 33 ms of stimulus.
 
   **Model training.** During foundation training, all model components (perspective, modulation,
   core, and readout) were trained end-to-end on natural video data pooled across the 8 foundation
@@ -70,8 +70,8 @@ description: |
   embedding for each neuron that can be related to anatomical and physiological properties.
 
   **Output.** The model predicts time-resolved neural activity traces for excitatory neurons in
-  mouse visual cortex, aligned to video frames (~33 ms per frame) and suitable for analyses of
-  tuning, generalization, and structure–function relationships.
+  mouse visual cortex, aligned to video frames (~33 ms per frame) and suitable for analyses of tuning,
+  generalization, and structure–function relationships.
 
 
 
@@ -196,7 +196,7 @@ parameters:
       "session-9_scan-4",
       "session-9_scan-6"
     ]
-    example: "session8_scan5"
+    example: "session-8_scan-5"
     description: "Recording session and scan identifier in format 'session-X_scan-Y'"
     function: "get_encoding_model, get_model_metadata"
 

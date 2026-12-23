@@ -6,6 +6,7 @@ from berg.core.model_registry import (
     get_available_models,
     get_model_class
 )
+from berg.core.parameter_validator import validate_pixel_values
 from berg.interfaces.base_model import BaseModelInterface
 import importlib.util
 
@@ -235,6 +236,11 @@ class BERG:
                 neural activity and metadata is a dictionary of model-specific
                 information.
         """
+        # Images and videos must reach the models as uint8. With other dtypes, some
+        # models silently see black images. Text stimuli are lists or 1D arrays, so
+        # they are not checked
+        if isinstance(stimulus, np.ndarray) and stimulus.ndim > 2:
+            stimulus = validate_pixel_values(stimulus)
         # Generate responses
         responses = model.generate_response(stimulus, **kwargs)
         
