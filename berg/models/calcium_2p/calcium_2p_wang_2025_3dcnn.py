@@ -26,19 +26,19 @@ except ImportError:
 
 # Valid fields for each session/scan combination
 VALID_FIELDS = {
-    "session4_scan7": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session5_scan6": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session5_scan7": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session6_scan2": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session6_scan4": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session6_scan6": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session6_scan7": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session7_scan3": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session7_scan5": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session8_scan5": [1, 2, 3, 4, 5, 6, 7, 8],
-    "session9_scan3": [1, 2, 3, 4, 5, 6],
-    "session9_scan4": [1, 2, 3, 4, 5, 6],
-    "session9_scan6": [1, 2, 3, 4],
+    "session-4_scan-7": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-5_scan-6": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-5_scan-7": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-6_scan-2": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-6_scan-4": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-6_scan-6": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-6_scan-7": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-7_scan-3": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-7_scan-5": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-8_scan-5": [1, 2, 3, 4, 5, 6, 7, 8],
+    "session-9_scan-3": [1, 2, 3, 4, 5, 6],
+    "session-9_scan-4": [1, 2, 3, 4, 5, 6],
+    "session-9_scan-6": [1, 2, 3, 4],
 }
 
 
@@ -96,7 +96,7 @@ class CalciumEncodingModel(BaseModelInterface):
         Parameters
         ----------
         train_session : str
-            Session and scan identifier in format "sessionX_scanY" (e.g., "session8_scan5").
+            Session and scan identifier in format "session-X_scan-Y" (e.g., "session-8_scan-5").
         selection : dict, optional
             Specifies which outputs to include in the model responses.
             - roi: List of brain area labels (e.g., ['V1', 'LM'])
@@ -355,8 +355,20 @@ class CalciumEncodingModel(BaseModelInterface):
                 f"Stimulus frames must be 144x256 pixels, got {stimulus.shape[height_idx]}x{stimulus.shape[width_idx]}"
             )
         
-        # Ensure uint8 dtype
+        # Ensure uint8 dtype. Only integers in range [0, 255] are converted, since
+        # casting any other value would silently corrupt the video (e.g., floats in
+        # range [0, 1] would turn black)
         if stimulus.dtype != np.uint8:
+            if not np.issubdtype(stimulus.dtype, np.integer):
+                raise StimulusError(
+                    f"Stimulus values must be integers in range [0, 255], "
+                    f"got dtype {stimulus.dtype}"
+                )
+            if stimulus.min() < 0 or stimulus.max() > 255:
+                raise StimulusError(
+                    f"Stimulus values must be integers in range [0, 255], "
+                    f"got values in range [{stimulus.min()}, {stimulus.max()}]"
+                )
             stimulus = stimulus.astype(np.uint8)
         
         # Handle batched input
@@ -405,6 +417,7 @@ class CalciumEncodingModel(BaseModelInterface):
         berg_dir: Optional[str] = None,
         subject: Optional[str] = None,
         model_instance: Optional[BaseModelInterface] = None,
+        train_session: Optional[str] = None,
         **kwargs
     ) -> Dict[str, Any]:
         """
@@ -415,15 +428,22 @@ class CalciumEncodingModel(BaseModelInterface):
         berg_dir : str, optional
             Path to BERG directory containing metadata.
         subject : str, optional
-            Subject identifier (e.g., "session8_scan5").
+            Same as "train_session" (name used by BERG's base model interface).
         model_instance : BaseModelInterface, optional
             If provided, extract parameters from this model instance.
+        train_session : str, optional
+            Session and scan identifier in format "session-X_scan-Y" (e.g., "session-8_scan-5").
         
         Returns
         -------
         dict
             Metadata dictionary containing calcium imaging and encoding model information.
         """
+        # "train_session" is the documented name of this parameter, "subject" is the
+        # name used by BERG's base model interface
+        if train_session is not None:
+            subject = train_session
+
         # Extract parameters from model instance if provided
         if model_instance is not None:
             berg_dir = model_instance.berg_dir
@@ -437,7 +457,7 @@ class CalciumEncodingModel(BaseModelInterface):
         if berg_dir is None:
             missing_params.append('berg_dir')
         if subject is None:
-            missing_params.append('subject')
+            missing_params.append('train_session')
         
         if missing_params:
             raise InvalidParameterError(

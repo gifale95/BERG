@@ -196,7 +196,7 @@ parameters:
       "session-9_scan-4",
       "session-9_scan-6"
     ]
-    example: "session8_scan5"
+    example: "session-8_scan-5"
     description: "Recording session and scan identifier in format 'session-X_scan-Y'"
     function: "get_encoding_model, get_model_metadata"
 

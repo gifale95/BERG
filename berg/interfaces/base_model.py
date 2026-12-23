@@ -185,7 +185,7 @@ class BaseModelInterface(ABC):
             model = berg.get_encoding_model("{model_id}", {init_param_str})
 
             # Generate responses (assuming stimulus is a numpy array)
-            responses = model.generate_response(stimulus)
+            responses = berg.encode(model, stimulus)
         """)
         
         # Pretty print
