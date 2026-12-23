@@ -155,7 +155,7 @@ Input
        | - Batch of videos: shape [n_batches, n_frames, height, width]
    * - Constraints
      - * Frame values should be integers in range [0, 255].
-       * The model should take videos at about 30 frames per second (i.e., 30 Hz)..
+       * The model should take videos at about 30 frames per second (i.e., 30 Hz).
 
 Output
 ------
