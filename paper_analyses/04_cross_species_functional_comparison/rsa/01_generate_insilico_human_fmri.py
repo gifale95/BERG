@@ -1,0 +1,144 @@
+"""Generate in silico human fMRI responses to naturalistic images.
+
+Parameters
+----------
+encoding_model : str
+    The name of BERG's encoding model used for generating the in silico fMRI
+    responses in fsavarage space.
+subject : int
+    The subject identifier for the fMRI encoding model. Since the used
+    encoding models are trained on NSD data, valid subject identifiers are
+    integers from 1 to 8.
+images : str
+    If 'tvsd', use the 100 testing images from TVSD.
+    If 'things_eeg_2', use the 200 testing images from THINGS EEG2.
+    If 'nsd', use the 515 testing images from NSD.
+berg_dir : str
+    Directory of the BERG.
+things_dir : str
+    Directory of the THINGS database.
+    https://osf.io/jum2f/
+nsd_dir : str
+    Directory of the Natural Scenes Dataset.
+    https://naturalscenesdataset.org/
+
+"""
+
+import argparse
+import os
+import h5py
+import numpy as np
+from PIL import Image
+from tqdm import tqdm
+import h5py
+from berg import BERG
+import gc
+import torch
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
+parser.add_argument('--subject', default=1, type=int)
+parser.add_argument('--images', default='tvsd', type=str)
+parser.add_argument('--berg_dir', default='/scratch/giffordale95/projects/brain-encoding-response-generator', type=str)
+parser.add_argument('--things_dir', default='/scratch/giffordale95/datasets/image_sets/things_database', type=str)
+parser.add_argument('--nsd_dir', default='/scratch/ccn_datasets/natural-scenes-dataset', type=str)
+args, unknown = parser.parse_known_args()
+
+print('>>> Generate in silico human fMRI responses <<<')
+print('\nInput arguments:')
+for key, val in vars(args).items():
+    print('{:16} {}'.format(key, val))
+
+
+# =============================================================================
+# Create the save directory
+# =============================================================================
+save_dir = os.path.join(args.berg_dir, 'cross_species_functional_comparison',
+    'rsa', 'insilico_responses', f'images-{args.images}', 'human_fmri',
+    args.encoding_model)
+os.makedirs(save_dir, exist_ok=True)
+
+
+# =============================================================================
+# Load the images
+# =============================================================================
+# Initialize BERG
+berg = BERG(berg_dir=args.berg_dir)
+
+# TVSD and THINGS EEG 2 images
+# Get the test image file names
+if args.images == 'tvsd':
+    metadata = berg.get_model_metadata(
+        'utah_array-tvsd-vit_b_32',
+        subject='N'
+        )
+    test_img_files = np.unique(metadata['encoding_model']['test_stimuli'])
+elif args.images == 'things_eeg_2':
+    metadata = berg.get_model_metadata(
+        'eeg-things_eeg_2-vit_b_32',
+        subject=1
+        )
+    test_img_files = metadata['encoding_models']['test_img_info']\
+        ['test_img_files']
+# Load the images
+if args.images == 'tvsd' or args.images == 'things_eeg_2':
+    # Loop across test image files
+    images = []
+    for file in tqdm(test_img_files):
+        # Find correct subfolder
+        img_path = None
+        for root, _, files in os.walk(os.path.join(args.things_dir)):
+            if file in files:
+                img_path = os.path.join(root, file)
+                break
+        # Load and transform the image
+        img = Image.open(img_path)
+        img = img.resize((224, 224), Image.Resampling.LANCZOS).convert('RGB')
+        img = np.array(img).transpose(2, 0, 1) # Convert to (C, H, W)
+        images.append(img)
+    # Format the images to a numpy array
+    images = np.array(images)
+
+# NSD images
+elif args.images == 'nsd':
+    # Get the test image number
+    metadata = berg.get_model_metadata(
+        'fmri-nsd_fsaverage-huze',
+        subject=1
+    )
+    test_img_num = metadata['encoding_models']['test_img_num']
+    # Load the test images
+    sf = h5py.File(os.path.join(args.nsd_dir, 'nsddata_stimuli', 'stimuli',
+        'nsd', 'nsd_stimuli.hdf5'), 'r')
+    sdataset = sf.get('imgBrick')
+    images = sdataset[test_img_num]
+    images = np.swapaxes(np.swapaxes(images, 1, 3), 2, 3)
+
+
+# =============================================================================
+# Generate the in silico fMRI responses
+# =============================================================================
+# Initialize BERG
+berg = BERG(berg_dir=args.berg_dir)
+
+# Load the encoding model
+model = berg.get_encoding_model(
+    args.encoding_model,
+    subject=args.subject
+    )
+
+# Generate the in silico fMRI responses
+fmri, metadata = berg.encode(model, images, return_metadata=True)
+
+
+# =============================================================================
+# Save the in silico fMRI responses
+# =============================================================================
+data = {
+    'fmri_lh': fmri[0],
+    'fmri_rh': fmri[1],
+    'metadata': metadata
+}
+
+file_name = 'insilico_fmri_responses_sub-' + format(args.subject, '02') + '.npy'
+np.save(os.path.join(save_dir, file_name), data)
