@@ -231,7 +231,7 @@ This function loads the encoding model.
        | **Required:** Yes
        | **Description:** Recording session and scan identifier in format 'session-X_scan-Y'
        | **Valid Values:** "session-4_scan-7", "session-5_scan-6", "session-5_scan-7", "session-6_scan-2", "session-6_scan-4", "session-6_scan-6", "session-6_scan-7", "session-7_scan-3", "session-7_scan-5", "session-8_scan-5", "session-9_scan-3", "session-9_scan-4", "session-9_scan-6"
-       | **Example:** "session8_scan5"
+       | **Example:** "session-8_scan-5"
    * - **selection**
      - | **Type:** dict
        | **Required:** No
@@ -318,7 +318,7 @@ This function loads the encoding model's metadata without having to load the mod
        | **Required:** Yes
        | **Description:** Recording session and scan identifier in format 'session-X_scan-Y'
        | **Valid Values:** "session-4_scan-7", "session-5_scan-6", "session-5_scan-7", "session-6_scan-2", "session-6_scan-4", "session-6_scan-6", "session-6_scan-7", "session-7_scan-3", "session-7_scan-5", "session-8_scan-5", "session-9_scan-3", "session-9_scan-4", "session-9_scan-6"
-       | **Example:** "session8_scan5"
+       | **Example:** "session-8_scan-5"
 
 Performance
 ----------
@@ -341,7 +341,7 @@ Example Usage
     # Load the model
     model = berg.get_encoding_model(
         "calcium_2p-wang_2025-3DCNN",
-        train_session="session8_scan5",
+        train_session="session-8_scan-5",
         selection={
             "roi": ["V1", "LM"],
             "field": [1, 3],
@@ -349,9 +349,9 @@ Example Usage
         }
     )
     
-    # Prepare the stimulus images
-    # Image shape should be [batch_size, 3 RGB channels, height, width]
-    stimulus = np.random.randint(0, 255, (100, 3, 256, 256))
+    # Prepare the stimulus videos
+    # Video shape should be [n_batches, n_frames, height, width]
+    stimulus = np.random.randint(0, 255, (4, 100, 144, 256), dtype=np.uint8)
     
     # Generates the in silico neural responses using the encoding model previously loaded
     responses = berg.encode(
@@ -377,7 +377,7 @@ Example Usage
     # Load the encoding model's metadata without having to load the model itself
     metadata = berg.get_model_metadata(
         "calcium_2p-wang_2025-3DCNN",
-        train_session="session8_scan5"
+        train_session="session-8_scan-5"
     )
     
 

@@ -6,7 +6,7 @@ model so a newly added model is covered automatically; the EEG-specific tests
 below pin down selection/channel error messages in detail."""
 
 import importlib
-
+import inspect
 import pytest
 
 from berg.core.exceptions import InvalidParameterError
@@ -34,6 +34,22 @@ def _load_class(model_id):
     info = MODEL_REGISTRY[model_id]
     return getattr(importlib.import_module(info["module_path"]), info["class_name"])
 
+# Constructor argument selecting the subject, and class attribute with its valid
+# values. Models predicting group-average responses have neither.
+_SUBJECT_ARGUMENTS = {
+    "subject": "VALID_SUBJECTS",
+    "train_session": "VALID_TRAIN_SESSIONS",
+}
+
+
+def _valid_subject(cls):
+    """Subject argument of a model's constructor, as {name: valid value}."""
+    arguments = inspect.signature(cls).parameters
+    return {
+        name: getattr(cls, attribute)[0]
+        for name, attribute in _SUBJECT_ARGUMENTS.items()
+        if name in arguments
+    }
 
 @pytest.mark.parametrize("model_id", _constructable_model_ids())
 def test_model_constructs_without_weights(model_id):
@@ -42,8 +58,7 @@ def test_model_constructs_without_weights(model_id):
     models (those that require a selection accept an empty one). Catches a new
     model whose __init__ / YAML-derived class attributes are broken."""
     cls = _load_class(model_id)
-    subject = cls.VALID_SUBJECTS[0]
-    model = cls(subject=subject, device="cpu", selection={}, berg_dir="/nonexistent")
+    model = cls(**_valid_subject(cls), device="cpu", selection={}, berg_dir="/nonexistent")
     assert isinstance(model, BaseModelInterface)
 
 
@@ -52,10 +67,15 @@ def test_model_rejects_invalid_subject(model_id):
     """An out-of-range subject must raise InvalidParameterError for every model,
     before any file access."""
     cls = _load_class(model_id)
-    valid = cls.VALID_SUBJECTS[0]
-    bad_subject = "__not_a_subject__" if isinstance(valid, str) else 10**9
+    valid = _valid_subject(cls)
+    if not valid:
+        pytest.skip(f"{model_id} has no subject parameter")
+    bad = {
+        name: "__not_a_subject__" if isinstance(value, str) else 10**9
+        for name, value in valid.items()
+    }
     with pytest.raises(InvalidParameterError):
-        cls(subject=bad_subject, device="cpu", selection={}, berg_dir="/nonexistent")
+        cls(**bad, device="cpu", selection={}, berg_dir="/nonexistent")
 
 
 @pytest.mark.parametrize("model_id", _constructable_model_ids())
@@ -65,10 +85,9 @@ def test_model_rejects_invalid_selection_key(model_id):
     Generalizes the EEG-specific test_invalid_selection_key_raises below so a new
     model gets the same guard automatically."""
     cls = _load_class(model_id)
-    subject = cls.VALID_SUBJECTS[0]
     with pytest.raises(InvalidParameterError):
         cls(
-            subject=subject,
+            **_valid_subject(cls),
             device="cpu",
             selection={"__not_a_real_key__": []},
             berg_dir="/nonexistent",

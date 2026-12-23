@@ -8,7 +8,7 @@ across different modalities.
 import numpy as np
 from typing import Dict, List, Any, Optional, Union, Tuple
 
-from berg.core.exceptions import InvalidParameterError
+from berg.core.exceptions import InvalidParameterError, StimulusError
 
 
 class ValidationError(Exception):
@@ -340,3 +340,41 @@ def validate_roi(roi: Any, valid_rois: List[str]) -> List[str]:
         validated.append(r)
 
     return validated
+
+
+def validate_pixel_values(stimulus: np.ndarray) -> np.ndarray:
+    """
+    Validate the pixel values of an image or video stimulus.
+
+    Parameters
+    ----------
+    stimulus : np.ndarray
+        The image or video stimulus to validate
+
+    Returns
+    -------
+    np.ndarray
+        The validated stimulus, with dtype uint8
+
+    Raises
+    ------
+    StimulusError
+        If the pixel values are not integers in range [0, 255]
+    """
+    if stimulus.dtype == np.uint8:
+        return stimulus
+
+    if not np.issubdtype(stimulus.dtype, np.integer):
+        raise StimulusError(
+            f"Pixel values must be integers in range [0, 255], got dtype "
+            f"{stimulus.dtype}. Convert the stimulus to uint8 first (if its values "
+            f"are in range [0, 1], multiply them by 255 before converting)."
+        )
+
+    if stimulus.min() < 0 or stimulus.max() > 255:
+        raise StimulusError(
+            f"Pixel values must be integers in range [0, 255], got values in "
+            f"range [{stimulus.min()}, {stimulus.max()}]."
+        )
+
+    return stimulus.astype(np.uint8)
