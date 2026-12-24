@@ -3,7 +3,7 @@
 #SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-02_create_rdms__fmri
 #SBATCH --mail-type=end
 #SBATCH --mem=2000
-#SBATCH --time=00:05:00
+#SBATCH --time=00:10:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations

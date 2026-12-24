@@ -13,22 +13,26 @@ For human EEG, one pairwise-decoding-based RDM is built for each of the 10
 subjects and for each time point, using responses from occipital and parietal
 channels.
 
-For monkey utah array, one correlation-based RDM is built for each of the 2
-monkeys and for each ROI, using electrodes with above-threshold noise ceiling
-scores.
+For macaque utah array, one correlation-based RDM is built for each of the 2
+macaques and for each ROI, using electrodes with above-threshold NCSNR scores.
+The RDMs are created using either time-resolved in silico macaque utah array
+responses, or using responses averaged across time windows centered on the peak
+response of each ROI (these time windows are provided in the TVSD paper). 
 
 For mice 2PC, one correlation-based RDM is built for each ROI and for each scan
 session model, using neurons with above-threshold noise ceiling scores and with
 above-threshold variance (to exclude neurons with peripheral receptive fields
 which do not respond to centrally-presented images). The RDMs are then averaged
-across scan sessions to obtain one RDM per ROI.
+across scan sessions to obtain one RDM per ROI. The RDMs are created using
+either time-resolved in silico mice 2CP responses, or using responses averaged
+from 50 ms after image onset until the end of the response.
 
 Parameters
 ----------
 neural_data_type : str
     The neural data type (i.e., species, neural recording modality) of the in
     silico neural responses. Possible values are: 'human_fmri', 'human_eeg',
-    'monkey_utah_array', 'mice_2pc'.
+    'macaque_utah_array', 'mice_2pc'.
 encoding_model : str
     The name of BERG's encoding model used for generating the in silico neural
     responses.
@@ -48,13 +52,13 @@ human_eeg_channels : string
     analyses, separated by a comma. Possible values are: 'O' (occipital), 'P'
     (posterior), 'T' (temporal), 'C' (central), 'F' (frontal). Alternatively,
     the list can also contain the names of the individual channels used.
-monkey_subject : str
-    The subject identifiers for the macaque encoding models. Since the used
+macaque_subjects : list
+    List of subject identifiers for the macaque encoding models. Since the used
     encoding models are trained on TVSD data, valid subject identifiers are
     integers 'N' and 'F'.
-monkey_noise_ceiling_threshold : float
-    The threshold on the noise ceiling for monkey utah array electrode
-    selection.
+macaque_ncsnr_threshold : float
+    The threshold on the noise ceiling signal-to-noise ratio (NCSNR) for
+    macaque utah array electrode selection.
 mice_scan_sessions : list
     List of session and scan recording. Because two-photon imaging does not
     provide stable neuron identities across recording sessions, each session
@@ -70,7 +74,7 @@ mice_scan_sessions : list
 mice_noise_ceiling_threshold : float
     The threshold on the noise ceiling for mice 2PC neuron selection.
 animal_time : str
-    If 'resolved', use the resolved monkey and mice neural response time
+    If 'resolved', use the resolved macaque and mice neural response time
     courses. If 'averaged', use time-averaged responses.
 images : str
     If 'tvsd', use the 100 testing images from TVSD.
@@ -91,16 +95,17 @@ import pandas as pd
 import nibabel as nib
 from tqdm import tqdm
 from sklearn.svm import SVC
+from scipy.stats import zscore
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--neural_data_type', type=str, default='human_fmri')
-parser.add_argument('--encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
+parser.add_argument('--neural_data_type', type=str, default='macaque_utah_array')
+parser.add_argument('--encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
 parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
 parser.add_argument('--human_eeg_subject', type=int, default=1)
 parser.add_argument('--human_fmri_ncsnr_threshold', default=0.2, type=float)
 parser.add_argument('--human_eeg_channels', default='O,P', type=lambda s: s.split(','))
-parser.add_argument('--monkey_subject', type=str, default='N')
-parser.add_argument('--monkey_noise_ceiling_threshold', type=float, default=20) # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+parser.add_argument('--macaque_subjects', type=list, default=['N', 'F'])
+parser.add_argument('--macaque_ncsnr_threshold', type=float, default=0.2)
 parser.add_argument('--mice_scan_sessions', default=['session-4_scan-7',
     'session-5_scan-6', 'session-5_scan-7', 'session-6_scan-2',
     'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
@@ -122,7 +127,7 @@ for key, val in vars(args).items():
 # =============================================================================
 # Vectorized correlation functions
 # =============================================================================
-def corr_matrix(X):
+def corr_matrix_2d(X):
     """
     Computes the correlation matrix of the input data.
     Parameters
@@ -140,6 +145,27 @@ def corr_matrix(X):
     Xc /= np.sqrt((Xc**2).sum(axis=0))
 
     return (Xc.T @ Xc).astype(np.float32)
+
+
+def corr_matrix_3d(X):
+    """
+    Computes the correlation matrix of the input data.
+    Parameters
+    ----------
+    X : (M, N, T) float array
+        Input data matrix with M samples, N features and T time points.
+
+    Returns
+    -------
+    corr : (M, M, T) float array
+        Correlation matrix of the input data.
+    """
+
+    X = np.ascontiguousarray(X.transpose(2, 0, 1), dtype=np.float32) # (Times, Images, Vertices)
+    X -= X.mean(-1, keepdims=True)
+    X /= np.linalg.norm(X, axis=-1, keepdims=True)
+
+    return (X @ X.transpose(0, 2, 1)).transpose(1, 2, 0)
 
 
 # =============================================================================
@@ -211,7 +237,7 @@ if args.neural_data_type == 'human_fmri':
             roi_resp = roi_resp[:,idx_ncsnr]
 
             # Compute the RDM, and store its lower triangle
-            rdm = 1 - corr_matrix(roi_resp.T)
+            rdm = 1 - corr_matrix_2d(roi_resp.T)
             rdms[roi] = rdm[tril_idx]
             del roi_resp, rdm
 
@@ -238,7 +264,7 @@ if args.neural_data_type == 'human_fmri':
 
 if args.neural_data_type == 'human_eeg':
 
-    # Load the in silico human fMRI responses
+    # Load the in silico human EEG responses
     data_dir = os.path.join(args.berg_dir,
         'cross_species_functional_comparison', 'rsa', 'insilico_responses',
         f'images-{args.images}', args.neural_data_type, args.encoding_model,
@@ -306,23 +332,148 @@ if args.neural_data_type == 'human_eeg':
 
 
 # =============================================================================
+# Create the macaque utah array RDMs
+# =============================================================================
+# For macaque utah array, one correlation-based RDM is built for each of the 2
+# macaques and for each ROI, using electrodes with above-threshold NCSNR
+# scores. The RDMs are created using either time-resolved in silico macaque
+# utah array responses, or using responses averaged across time windows
+# centered on the peak response of each ROI (these time windows are provided
+# in the TVSD paper). 
+
+if args.neural_data_type == 'macaque_utah_array':
+
+    # Loop across subjects
+    for sub in tqdm(args.macaque_subjects):
+
+        # Load the in silico macaque utah array responses
+        data_dir = os.path.join(args.berg_dir,
+            'cross_species_functional_comparison', 'rsa', 'insilico_responses',
+            f'images-{args.images}', args.neural_data_type, args.encoding_model,
+            f'insilico_macaque_utah_array_responses_sub-{sub}.npy')
+        insilico_resp = np.load(data_dir, allow_pickle=True).item()
+
+        # Get the RDM lower triangle indices
+        tril_idx = np.tril_indices(len(insilico_resp['macaque_utah_array']),
+            k=-1)
+
+        # Divide the in silico neural responses and NCSNR into ROIs
+        roi_resp = {}
+        roi_ncsnr = {}
+        rois = {
+            'V1': 0,
+            'V4': 1,
+            'IT': 2
+        }
+        roi_assignments = insilico_resp['metadata']['roi']['roi_assignments']
+        for key, val in rois.items():
+            idx_roi = roi_assignments == val
+            roi_resp[key] = insilico_resp['macaque_utah_array'][:,idx_roi]
+            roi_ncsnr[key] = \
+                insilico_resp['metadata']['encoding_model']['ncsnr'][idx_roi]
+
+        # NCSNR electrode selection (each electrode is scored using its average
+        # NCSNR score across a time window centered on the peak response of the
+        # ROI that the electrode belongs to)
+        time_windows = { # in milliseconds
+            'V1': (25, 125),
+            'V4': (50, 150),
+            'IT': (75, 175)
+        }
+        times = insilico_resp['metadata']['utah_array']['times']
+        for roi, (start, end) in time_windows.items():
+            idx_time = (times >= start) & (times <= end)
+            roi_ncsnr[roi] = np.mean(roi_ncsnr[roi][:,idx_time], 1)
+        for key, val in roi_ncsnr.items():
+            idx = val >= args.macaque_ncsnr_threshold
+            roi_resp[key] = roi_resp[key][:,idx]
+
+        # If requested, average the macaque utah array responses of each ROI
+        # using time windows centered on the peak response of each ROI (these
+        # time windows are provided in the TVSD paper)
+        if args.animal_time == 'averaged':
+            for roi, (start, end) in time_windows.items():
+                idx_time = (times >= start) & (times <= end)
+                roi_resp[roi] = np.mean(roi_resp[roi][:,:,idx_time], 2)
+
+        # Z-score the responses of each electrode (and time point) across
+        # images
+        for key, val in roi_resp.items():
+            roi_resp[key] = zscore(val, 0)
+
+        # Create the RDMs
+        rdms = {}
+        if args.animal_time == 'resolved':
+            for roi in rois.keys():
+                rdm = 1 - corr_matrix_3d(roi_resp[roi])
+                rdms[roi] = rdm[tril_idx]
+                del rdm
+        elif args.animal_time == 'averaged':
+            for roi in rois.keys():
+                rdm = 1 - corr_matrix_2d(roi_resp[roi].T)
+                rdms[roi] = rdm[tril_idx]
+                del rdm
+
+        # Save the RDMs
+        data = {
+            'rdms': rdms,
+            'metadata': insilico_resp['metadata']
+            }
+        save_dir = os.path.join(args.berg_dir,
+            'cross_species_functional_comparison', 'rsa', 'rdms',
+            f'images-{args.images}', args.neural_data_type, args.encoding_model)
+        os.makedirs(save_dir, exist_ok=True)
+        file_name = f'macaque_utah_array_rdms_sub-{sub}_time-{args.animal_time}.npy'
+        np.save(os.path.join(save_dir, file_name), data)
+        del data, rdms, insilico_resp, roi_resp, roi_ncsnr
+
+
+# =============================================================================
 # Load the in silico neural responses
 # =============================================================================
-# # Load human fMRI and EEG, and monkey utah array in silico neural responses
-# elif args.neural_data_type == 'monkey_utah_array':
-#     data_dir = os.path.join(args.berg_dir,
-#         'cross_species_functional_comparison', 'rsa', 'insilico_responses',
-#         f'images-{args.images}', args.neural_data_type, args.encoding_model,
-#         f'insilico__macaque_utah_array_responses_sub-{args.monkey_subject}.npy')
-# if args.neural_data_type == 'human_fmri' or args.neural_data_type == 'human_eeg' or args.neural_data_type == 'monkey_utah_array':
-#     insilico_resp = np.load(data_dir, allow_pickle=True).item()
+# For mice 2PC, one correlation-based RDM is built for each ROI and for each
+# scan session model, using neurons with above-threshold noise ceiling scores
+# and with above-threshold variance (to exclude neurons with peripheral
+# receptive fields which do not respond to centrally-presented images). The
+# RDMs are then averaged across scan sessions to obtain one RDM per ROI. The
+# RDMs are created using either time-resolved in silico mice 2CP responses,
+# or using responses averaged from 50 ms after image onset until the end of the
+# response.
 
-# # Load mice 2PC in silico neural responses
-# if args.neural_data_type == 'mice_2pc':
-#     insilico_resp = []
-#     for ses in args.mice_scan_sessions:
-#         data_dir = os.path.join(args.berg_dir,
-#             'cross_species_functional_comparison', 'rsa', 'insilico_responses',
-#             f'images-{args.images}', args.neural_data_type, args.encoding_model,
-#             f'insilico__mice_2pc_responses_{ses}.npy')
-#         insilico_resp.append(np.load(data_dir, allow_pickle=True).item())
+if args.neural_data_type == 'mice_2pc':
+
+    # Loop across mice scan sessions
+    rdms = {
+        'V1': [],
+        'LM': [],
+        'AL': [],
+        'RL': []
+    }
+    for s, ses in enumerate(tqdm(args.mice_scan_sessions)):
+
+        # Load the in silico macaque utah array responses
+        data_dir = os.path.join(args.berg_dir,
+            'cross_species_functional_comparison', 'rsa', 'insilico_responses',
+            f'images-{args.images}', args.neural_data_type, args.encoding_model,
+            f'insilico_mice_2pc_responses_{ses}.npy')
+        insilico_resp = np.load(data_dir, allow_pickle=True).item()
+
+        # 
+
+    # Average the responses from 67 to 500 ms after image onset. The first two image
+    # frames (0 and 33 ms) are left out, since V1 starts responding at ~40-50 ms
+    n_frames_pre_blank = 15
+    start = n_frames_pre_blank + 2
+    mice_2pc = insilico_resp['mice_2pc'][:,start:].mean(1)
+    # Shape: (n_images, n_neurons)
+
+    # Image signal per frame: SD of the responses across images. The model has no
+    # noise, so any SD above zero is image signal
+    image_signal = mice_2pc.std(0).mean(1)
+    # Shape: (n_frames,)
+    image_signal = image_signal / image_signal.max()
+    for f, signal in enumerate(image_signal):
+        print(f'{(f-n_frames_pre_blank)*1000/30:5.0f} ms: {signal:.2f}')
+
+    # Z-score the responses of each neuron (and time point) across images
+    mice_2pc = zscore(mice_2pc, 0)
