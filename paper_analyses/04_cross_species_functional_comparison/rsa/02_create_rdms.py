@@ -20,12 +20,12 @@ responses, or using responses averaged across time windows centered on the peak
 response of each ROI (these time windows are provided in the TVSD paper). 
 
 For mice 2PC, one correlation-based RDM is built for each ROI and for each scan
-session model, using neurons with above-threshold noise ceiling scores and with
-above-threshold variance (to exclude neurons with peripheral receptive fields
-which do not respond to centrally-presented images). The RDMs are then averaged
-across scan sessions to obtain one RDM per ROI. The RDMs are created using
-either time-resolved in silico mice 2CP responses, or using responses averaged
-from 50 ms after image onset until the end of the response.
+session model, using neurons with above-threshold prediction accuracy scores
+and with above-threshold variance (to exclude neurons with peripheral receptive
+fields which do not respond to centrally-presented images). The RDMs are then
+averaged across scan sessions to obtain one RDM per ROI. The RDMs are created
+using either time-resolved in silico mice 2CP responses, or using responses
+averaged from 50 ms after image onset until the end of the response.
 
 Parameters
 ----------
@@ -71,8 +71,9 @@ mice_scan_sessions : list
     'session-6_scan-7', 'session-7_scan-3', 'session-7_scan-5',
     'session-8_scan-5', 'session-9_scan-3', 'session-9_scan-4',
     'session-9_scan-6'.
-mice_noise_ceiling_threshold : float
-    The threshold on the noise ceiling for mice 2PC neuron selection.
+mice_prediction_accuracy_threshold : float
+    The threshold on the prediction accuracy (Pearson's r) for mice 2PC neuron
+    selection.
 animal_time : str
     If 'resolved', use the resolved macaque and mice neural response time
     courses. If 'averaged', use time-averaged responses.
@@ -98,8 +99,8 @@ from sklearn.svm import SVC
 from scipy.stats import zscore
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--neural_data_type', type=str, default='macaque_utah_array')
-parser.add_argument('--encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
+parser.add_argument('--neural_data_type', type=str, default='human_fmri')
+parser.add_argument('--encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
 parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
 parser.add_argument('--human_eeg_subject', type=int, default=1)
 parser.add_argument('--human_fmri_ncsnr_threshold', default=0.2, type=float)
@@ -111,7 +112,7 @@ parser.add_argument('--mice_scan_sessions', default=['session-4_scan-7',
     'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
     'session-7_scan-3', 'session-7_scan-5', 'session-8_scan-5',
     'session-9_scan-3', 'session-9_scan-4', 'session-9_scan-6'], type=list)
-parser.add_argument('--mice_noise_ceiling_threshold', type=float, default=20) # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+parser.add_argument('--mice_prediction_accuracy_threshold', type=float, default=0.5)
 parser.add_argument('--animal_time', type=str, default='resolved')
 parser.add_argument('--images', default='tvsd', type=str)
 parser.add_argument('--berg_dir', default='/scratch/giffordale95/projects/brain-encoding-response-generator', type=str)
@@ -189,6 +190,25 @@ if args.neural_data_type == 'human_fmri':
             f'images-{args.images}', args.neural_data_type, args.encoding_model,
             f'insilico_fmri_responses_sub-{sub:02d}.npy')
         insilico_resp = np.load(data_dir, allow_pickle=True).item()
+
+
+
+
+
+
+
+metadata = insilico_resp['metadata']
+lh_correlation_nsdcore = metadata['encoding_models']['lh_correlation_nsdcore']
+lh_ncsnr = metadata['fmri']['lh_ncsnr']
+
+
+
+
+
+
+
+
+
 
         # Load the HCP ROI labels
         roi_label_file = os.path.join(args.nsd_dir, 'nsddata', 'freesurfer',
@@ -432,8 +452,8 @@ if args.neural_data_type == 'macaque_utah_array':
 # Load the in silico neural responses
 # =============================================================================
 # For mice 2PC, one correlation-based RDM is built for each ROI and for each
-# scan session model, using neurons with above-threshold noise ceiling scores
-# and with above-threshold variance (to exclude neurons with peripheral
+# scan session model, using neurons with above-threshold prediction accuracy
+# scores and with above-threshold variance (to exclude neurons with peripheral
 # receptive fields which do not respond to centrally-presented images). The
 # RDMs are then averaged across scan sessions to obtain one RDM per ROI. The
 # RDMs are created using either time-resolved in silico mice 2CP responses,
@@ -449,6 +469,7 @@ if args.neural_data_type == 'mice_2pc':
         'AL': [],
         'RL': []
     }
+    metadata = []
     for s, ses in enumerate(tqdm(args.mice_scan_sessions)):
 
         # Load the in silico macaque utah array responses
@@ -457,23 +478,87 @@ if args.neural_data_type == 'mice_2pc':
             f'images-{args.images}', args.neural_data_type, args.encoding_model,
             f'insilico_mice_2pc_responses_{ses}.npy')
         insilico_resp = np.load(data_dir, allow_pickle=True).item()
+        metadata.append(insilico_resp['metadata'])
 
-        # 
+        # Get the RDM lower triangle indices
+        tril_idx = np.tril_indices(len(insilico_resp['mice_2pc']), k=-1)
 
-    # Average the responses from 67 to 500 ms after image onset. The first two image
-    # frames (0 and 33 ms) are left out, since V1 starts responding at ~40-50 ms
-    n_frames_pre_blank = 15
-    start = n_frames_pre_blank + 2
-    mice_2pc = insilico_resp['mice_2pc'][:,start:].mean(1)
-    # Shape: (n_images, n_neurons)
+        # Divide the in silico neural responses and prediction accuracy into
+        # ROIs
+        roi_resp = {}
+        roi_acc = {}
+        roi_masks = insilico_resp['metadata']['calcium_2p']['roi']
+        for key, val in roi_masks.items():
+            idx_roi = np.where(val)[0]
+            roi_resp[key] = insilico_resp['mice_2pc'][:,:,idx_roi]
+            roi_acc[key] = \
+                insilico_resp['metadata']['encoding_model']['cc_abs'][idx_roi]
 
-    # Image signal per frame: SD of the responses across images. The model has no
-    # noise, so any SD above zero is image signal
-    image_signal = mice_2pc.std(0).mean(1)
-    # Shape: (n_frames,)
-    image_signal = image_signal / image_signal.max()
-    for f, signal in enumerate(image_signal):
-        print(f'{(f-n_frames_pre_blank)*1000/30:5.0f} ms: {signal:.2f}')
+        # Prediction accuracy neuron selection
+        for key, val in roi_acc.items():
+            idx = val >= args.mice_prediction_accuracy_threshold
+            roi_resp[key] = roi_resp[key][:,:,idx]
 
-    # Z-score the responses of each neuron (and time point) across images
-    mice_2pc = zscore(mice_2pc, 0)
+        # If requested, average the mice 2PC responses of each ROI from 67 to
+        # 500 ms after image onset. The first two image frames (0 and 33 ms)
+        # are left out, since V1 starts responding at ~40-50 ms
+        if args.animal_time == 'averaged':
+            n_frames_pre_blank = 15
+            start = n_frames_pre_blank + 2
+            for roi in roi_masks.keys():
+                roi_resp[roi] = np.mean(roi_resp[roi][:,start:], 1)
+            # Shape: (n_images, n_neurons)
+
+        # Z-score the responses of each neuron (and time point) across images
+        for key, val in roi_resp.items():
+            roi_resp[key] = zscore(val, 0)
+
+        # Create the RDMs
+        if args.animal_time == 'resolved':
+            for roi in roi_masks.keys():
+                rdm = 1 - corr_matrix_3d(roi_resp[roi].transpose(0, 2, 1))
+                rdms[roi].append(rdm[tril_idx])
+                del rdm
+        elif args.animal_time == 'averaged':
+            for roi in roi_masks.keys():
+                rdm = 1 - corr_matrix_2d(roi_resp[roi].T)
+                rdms[roi].append(rdm[tril_idx])
+                del rdm
+
+    # Average the RDMs across scan sessions
+    for roi in rdms.keys():
+        rdms[roi] = np.mean(rdms[roi], 0)
+
+    # Save the RDMs
+    data = {
+        'rdms': rdms,
+        'metadata': metadata
+        }
+    save_dir = os.path.join(args.berg_dir,
+        'cross_species_functional_comparison', 'rsa', 'rdms',
+        f'images-{args.images}', args.neural_data_type, args.encoding_model)
+    os.makedirs(save_dir, exist_ok=True)
+    file_name = f'mice_2pc_rdms_time-{args.animal_time}.npy'
+    np.save(os.path.join(save_dir, file_name), data)
+    del data, rdms, insilico_resp, roi_resp, roi_ncsnr
+
+
+
+
+
+
+
+
+
+
+        # Image signal per frame: SD of the responses across images. The model has no
+        # noise, so any SD above zero is image signal !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+        image_signal = mice_2pc.std(0).mean(1)
+        # Shape: (n_frames,)
+        image_signal = image_signal / image_signal.max()
+        for f, signal in enumerate(image_signal):
+            print(f'{(f-n_frames_pre_blank)*1000/30:5.0f} ms: {signal:.2f}')
+
+
+
+SWITCH FMRI VERTEX SELECTION TO PREDICTION ACCURACY !!!!!!!!!!!!!!!!!!!!!!!!!!!!!
