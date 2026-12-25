@@ -57,7 +57,7 @@ class UtahArrayEncodingModel(BaseModelInterface):
     VALID_SUBJECTS = model_info["parameters"]["subject"]["valid_values"]
     VALID_TRAIN_SPLITS = model_info["parameters"]["train_splits"]["valid_values"]
     VALID_ROIS = model_info["parameters"]["selection"]["properties"]["roi"]["valid_values"]
-    ELECTRODES_LENGTH = 1024
+    ELECTRODES_LENGTH = {"N": 960, "F": 1024}
     TIMEPOINTS_LENGTH = 300
     
     def __init__(
@@ -148,7 +148,7 @@ class UtahArrayEncodingModel(BaseModelInterface):
             if "electrodes" in self.selection:
                 electrodes_array = validate_binary_array(
                     self.selection["electrodes"],
-                    self.ELECTRODES_LENGTH,
+                    self.ELECTRODES_LENGTH[self.subject],
                     "electrodes"
                 )
                 self.selected_electrodes = get_selected_indices(electrodes_array)
@@ -195,7 +195,7 @@ class UtahArrayEncodingModel(BaseModelInterface):
             
             # If no electrodes selected, use all
             if self.selected_electrodes is None:
-                self.selected_electrodes = list(range(self.ELECTRODES_LENGTH))
+                self.selected_electrodes = list(range(self.ELECTRODES_LENGTH[self.subject]))
             
             # If no timepoints selected, use all
             if self.selected_timepoints is None:
@@ -268,7 +268,13 @@ class UtahArrayEncodingModel(BaseModelInterface):
         # Wrap the visual encoder with torchextractor
         feature_extractor = tx.Extractor(model, layer_names)
         
-        self.transform = weights.transforms()
+        # Define the image preprocessing (same as during model training)
+        self.transform = trn.Compose([
+            trn.Lambda(lambda img: trn.CenterCrop(min(img.shape[-2:]))(img)),
+            trn.Resize((224,224), antialias=True),
+            trn.ConvertImageDtype(torch.float32),
+            trn.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+        ])
         
         return feature_extractor
 
@@ -325,7 +331,7 @@ class UtahArrayEncodingModel(BaseModelInterface):
         pca.n_features_in_ = weights['pca_param']['n_features_in_']
         
         # Create masks for selection
-        electrode_mask = np.zeros(self.ELECTRODES_LENGTH, dtype=bool)
+        electrode_mask = np.zeros(self.ELECTRODES_LENGTH[self.subject], dtype=bool)
         electrode_mask[self.selected_electrodes] = True
         
         time_mask = np.zeros(self.TIMEPOINTS_LENGTH, dtype=bool)

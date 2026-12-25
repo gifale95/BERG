@@ -12,9 +12,9 @@ Pipeline steps:
    - Batch processing (512 images) to handle 22,248 training + 100 test images
 3. Preprocessing: StandardScaler normalization + PCA reduction to 250 components
 4. Neural data loading: Load all training data and reshape
-5. Model training: Single Linear model (1,024 electrodes × 300 timepoints)
+5. Model training: Single Linear model (960 or 1,024 electrodes × 300 timepoints)
 6. Prediction: Generate test predictions
-7. Output: Neural predictions (1,024 electrodes × 300 timepoints) + saved models
+7. Output: Neural predictions (960 or 1,024 electrodes × 300 timepoints) + saved models
 
 Parameters
 ----------
@@ -24,8 +24,6 @@ berg_dir : str
     Directory of the Brain Encoding Response Generator (BERG).
 things_dir : str
     Directory of the THINGS images.
-train_chunk_size : int
-    Number of trials per chunk for loading neural data (default: 2000).
 feature_batch_size : int
     Batch size for feature extraction (default: 512).
 n_pca_components : int
@@ -43,6 +41,7 @@ import h5py
 from tqdm import tqdm
 from PIL import Image
 import torchextractor as tx
+from torchvision import transforms as trn
 from torchvision.models import vit_b_32, ViT_B_32_Weights
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
@@ -59,8 +58,6 @@ parser.add_argument('--berg_dir', required=True, type=str,
                    help="Directory of the BERG framework.")
 parser.add_argument('--things_dir', required=True, type=str,
                    help="Directory of the things images.")
-parser.add_argument('--train_chunk_size', type=int, default=2000,
-                   help='Number of trials per chunk for loading neural data')
 parser.add_argument('--feature_batch_size', type=int, default=512,
                    help='Batch size for feature extraction')
 parser.add_argument('--n_pca_components', type=int, default=250,
@@ -77,6 +74,7 @@ for key, val in vars(args).items():
     print('{:16} {}'.format(key, val))
 
 # Set random seed for reproducible results
+seed = 20200220
 np.random.seed(seed)
 torch.manual_seed(seed)
 
@@ -114,8 +112,13 @@ layer_names = ['encoder.layers.encoder_layer_0',
 
 visual = tx.Extractor(model, layer_names)
 
-# Use official preprocessing
-preprocess = weights.transforms()
+# Define the image preprocessing
+preprocess = trn.Compose([
+    trn.Lambda(lambda img: trn.CenterCrop(min(img.size))(img)),
+    trn.Resize((224,224)),
+    trn.ToTensor(),
+    trn.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+])
 
 
 # =============================================================================
@@ -228,28 +231,19 @@ fmaps_test = fmaps_test.astype(np.float32)
 # =============================================================================
 # Train the encoding models
 # =============================================================================
-# Load neural data shape info
+# Load the training neural responses
 if args.train_split == 'all_training_splits':
     neural_train_path = os.path.join(data_dir, f'tvsd_{args.monkey}_all_training_splits.h5')
 else:
     neural_train_path = os.path.join(data_dir, f'tvsd_{args.monkey}_{args.train_split}.h5')
 
+print("Loading neural data...")
 with h5py.File(neural_train_path, 'r') as f:
-    n_trials, n_electrodes, n_times = f['neural_data'].shape
+    neural_data = f['neural_data'][:]
+n_trials, n_electrodes, n_times = neural_data.shape
 
-# Load full neural data in chunks to prevent memory overflow
-neural_data = np.empty((n_trials, n_electrodes * n_times), dtype=np.float32)
-
-print(f"Loading neural data in chunks of {args.train_chunk_size} trials...")
-with h5py.File(neural_train_path, 'r') as f:
-    for batch_start in tqdm(range(0, n_trials, args.train_chunk_size), desc="Loading neural data"):
-        batch_end = min(batch_start + args.train_chunk_size, n_trials)
-        
-        # Load batch
-        batch_data = f['neural_data'][batch_start:batch_end, :, :]
-        # Reshape to (batch_size, n_electrodes * n_times)
-        batch_reshaped = batch_data.reshape(batch_data.shape[0], -1)
-        neural_data[batch_start:batch_end] = batch_reshaped
+# Reshape the neural responses to (Trials x Features)
+neural_data = neural_data.reshape(n_trials, -1)
 
 # Fit the linear regression
 print("Fitting linear regression model...")

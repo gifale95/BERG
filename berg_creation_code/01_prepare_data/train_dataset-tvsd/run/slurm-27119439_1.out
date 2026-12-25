@@ -1,0 +1,116 @@
+SLURM_ARRAY_JOB_ID: 1
+monkey: monkeyF
+>>> TVSD Data preparation <<<
+
+Input arguments:
+monkey           monkeyF
+berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator
+tvsd_dir         /home/giffordale95/TVSD
+batch_size       1000
+create_splits    True
+
+Normalizing and splitting training and testing data
+Training trials: 22248
+Test trials: 3000
+Loading test data...
+Computing normalization parameters...
+Processing training data...
+
+Training batches:   0%|          | 0/26 [00:00<?, ?it/s]
+Training batches:   4%|▍         | 1/26 [00:34<14:26, 34.65s/it]
+Training batches:   8%|▊         | 2/26 [01:08<13:46, 34.45s/it]
+Training batches:  12%|█▏        | 3/26 [01:43<13:18, 34.71s/it]
+Training batches:  15%|█▌        | 4/26 [02:19<12:48, 34.93s/it]
+Training batches:  19%|█▉        | 5/26 [02:54<12:19, 35.22s/it]
+Training batches:  23%|██▎       | 6/26 [03:28<11:33, 34.67s/it]
+Training batches:  27%|██▋       | 7/26 [04:02<10:53, 34.39s/it]
+Training batches:  31%|███       | 8/26 [04:38<10:27, 34.86s/it]
+Training batches:  35%|███▍      | 9/26 [05:11<09:46, 34.51s/it]
+Training batches:  38%|███▊      | 10/26 [05:46<09:10, 34.39s/it]
+Training batches:  42%|████▏     | 11/26 [06:22<08:44, 34.99s/it]
+Training batches:  46%|████▌     | 12/26 [06:56<08:06, 34.75s/it]
+Training batches:  50%|█████     | 13/26 [07:30<07:29, 34.59s/it]
+Training batches:  54%|█████▍    | 14/26 [08:05<06:55, 34.65s/it]
+Training batches:  58%|█████▊    | 15/26 [08:40<06:23, 34.82s/it]
+Training batches:  62%|██████▏   | 16/26 [09:15<05:47, 34.71s/it]
+Training batches:  65%|██████▌   | 17/26 [09:49<05:11, 34.61s/it]
+Training batches:  69%|██████▉   | 18/26 [10:24<04:37, 34.73s/it]
+Training batches:  73%|███████▎  | 19/26 [11:00<04:05, 35.10s/it]
+Training batches:  77%|███████▋  | 20/26 [11:35<03:30, 35.15s/it]
+Training batches:  81%|████████  | 21/26 [12:10<02:54, 34.94s/it]
+Training batches:  85%|████████▍ | 22/26 [12:46<02:20, 35.16s/it]
+Training batches:  88%|████████▊ | 23/26 [13:20<01:45, 35.05s/it]
+Training batches:  92%|█████████▏| 24/26 [13:55<01:10, 35.04s/it]
+Training batches:  96%|█████████▌| 25/26 [14:30<00:34, 34.94s/it]
+Training batches: 100%|██████████| 26/26 [14:40<00:00, 27.33s/it]
+Training batches: 100%|██████████| 26/26 [14:40<00:00, 33.85s/it]
+Processing test data...
+Processing test data averaged...
+
+Averaging test data:   0%|          | 0/100 [00:00<?, ?it/s]
+Averaging test data:   8%|▊         | 8/100 [00:00<00:01, 75.09it/s]
+Averaging test data:  16%|█▌        | 16/100 [00:00<00:01, 77.51it/s]
+Averaging test data:  24%|██▍       | 24/100 [00:00<00:00, 78.57it/s]
+Averaging test data:  32%|███▏      | 32/100 [00:00<00:00, 79.09it/s]
+Averaging test data:  40%|████      | 40/100 [00:00<00:00, 79.15it/s]
+Averaging test data:  48%|████▊     | 48/100 [00:00<00:00, 77.85it/s]
+Averaging test data:  56%|█████▌    | 56/100 [00:00<00:00, 76.85it/s]
+Averaging test data:  64%|██████▍   | 64/100 [00:00<00:00, 76.25it/s]
+Averaging test data:  72%|███████▏  | 72/100 [00:00<00:00, 76.31it/s]
+Averaging test data:  80%|████████  | 80/100 [00:01<00:00, 76.99it/s]
+Averaging test data:  89%|████████▉ | 89/100 [00:01<00:00, 78.83it/s]
+Averaging test data:  98%|█████████▊| 98/100 [00:01<00:00, 79.95it/s]
+Averaging test data: 100%|██████████| 100/100 [00:01<00:00, 78.31it/s]
+Training shape: (22248, 1024, 300)
+Test shape: (3000, 1024, 300)
+Averaged test shape: (100, 1024, 300)
+
+Creating 4 random training splits...
+Split 1 shape: (5562, 1024, 300)
+Split 2 shape: (5562, 1024, 300)
+Split 3 shape: (5562, 1024, 300)
+Split 4 shape: (5562, 1024, 300)
+
+Creating metadata
+Creating dataset metadata...
+
+Checking the prepared data
+
+Checking all_training_splits:   0%|          | 0/23 [00:00<?, ?it/s]
+Checking all_training_splits:   4%|▍         | 1/23 [00:01<00:38,  1.76s/it]
+Checking all_training_splits:   9%|▊         | 2/23 [00:03<00:39,  1.87s/it]
+Checking all_training_splits:  13%|█▎        | 3/23 [00:05<00:38,  1.94s/it]
+Checking all_training_splits:  17%|█▋        | 4/23 [00:07<00:36,  1.91s/it]
+Checking all_training_splits:  22%|██▏       | 5/23 [00:09<00:35,  1.95s/it]
+Checking all_training_splits:  26%|██▌       | 6/23 [00:11<00:34,  2.04s/it]
+Checking all_training_splits:  30%|███       | 7/23 [00:13<00:32,  2.03s/it]
+Checking all_training_splits:  35%|███▍      | 8/23 [00:15<00:30,  2.04s/it]
+Checking all_training_splits:  39%|███▉      | 9/23 [00:17<00:28,  2.05s/it]
+Checking all_training_splits:  43%|████▎     | 10/23 [00:19<00:26,  2.03s/it]
+Checking all_training_splits:  48%|████▊     | 11/23 [00:22<00:24,  2.06s/it]
+Checking all_training_splits:  52%|█████▏    | 12/23 [00:24<00:22,  2.05s/it]
+Checking all_training_splits:  57%|█████▋    | 13/23 [00:26<00:20,  2.06s/it]
+Checking all_training_splits:  61%|██████    | 14/23 [00:28<00:18,  2.09s/it]
+Checking all_training_splits:  65%|██████▌   | 15/23 [00:30<00:17,  2.13s/it]
+Checking all_training_splits:  70%|██████▉   | 16/23 [00:32<00:14,  2.11s/it]
+Checking all_training_splits:  74%|███████▍  | 17/23 [00:34<00:12,  2.10s/it]
+Checking all_training_splits:  78%|███████▊  | 18/23 [00:36<00:10,  2.10s/it]
+Checking all_training_splits:  83%|████████▎ | 19/23 [00:39<00:08,  2.13s/it]
+Checking all_training_splits:  87%|████████▋ | 20/23 [00:41<00:06,  2.09s/it]
+Checking all_training_splits:  91%|█████████▏| 21/23 [00:43<00:04,  2.11s/it]
+Checking all_training_splits:  96%|█████████▌| 22/23 [00:45<00:02,  2.14s/it]
+Checking all_training_splits: 100%|██████████| 23/23 [00:46<00:00,  1.76s/it]
+Checking all_training_splits: 100%|██████████| 23/23 [00:46<00:00,  2.01s/it]
+
+Checking split-test:   0%|          | 0/3 [00:00<?, ?it/s]
+Checking split-test:  33%|███▎      | 1/3 [00:00<00:01,  1.17it/s]
+Checking split-test:  67%|██████▋   | 2/3 [00:01<00:00,  1.19it/s]
+Checking split-test: 100%|██████████| 3/3 [00:02<00:00,  1.17it/s]
+Checking split-test: 100%|██████████| 3/3 [00:02<00:00,  1.17it/s]
+Largest difference (training responses): 5.6e+00
+Traceback (most recent call last):
+  File "/home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/01_prepare_data/train_dataset-tvsd/prepare_tvsd.py", line 166, in <module>
+    check_normalization(things_mua_trials, output_dir, args.monkey, args.batch_size)
+  File "/home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/01_prepare_data/train_dataset-tvsd/utils.py", line 712, in check_normalization
+    raise ValueError(f"Mismatch between the prepared data and THINGS_normMUA.mat ({name})")
+ValueError: Mismatch between the prepared data and THINGS_normMUA.mat (training responses)

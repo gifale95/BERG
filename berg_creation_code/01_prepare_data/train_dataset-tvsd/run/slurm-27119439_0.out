@@ -1,0 +1,40 @@
+SLURM_ARRAY_JOB_ID: 0
+monkey: monkeyN
+>>> TVSD Data preparation <<<
+
+Input arguments:
+monkey           monkeyN
+berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator
+tvsd_dir         /home/giffordale95/TVSD
+batch_size       1000
+create_splits    True
+
+Normalizing and splitting training and testing data
+Training trials: 22248
+Test trials: 3000
+Loading test data...
+Computing normalization parameters...
+Processing training data...
+Training batches:   0%|          | 0/26 [00:00<?, ?it/s]Training batches:   4%|▍         | 1/26 [00:34<14:17, 34.31s/it]Training batches:   8%|▊         | 2/26 [01:11<14:30, 36.26s/it]Training batches:  12%|█▏        | 3/26 [01:48<14:02, 36.62s/it]Training batches:  15%|█▌        | 4/26 [02:29<13:58, 38.11s/it]Training batches:  19%|█▉        | 5/26 [03:10<13:40, 39.08s/it]Training batches:  23%|██▎       | 6/26 [03:49<13:06, 39.32s/it]Training batches:  27%|██▋       | 7/26 [04:29<12:30, 39.51s/it]Training batches:  31%|███       | 8/26 [05:09<11:54, 39.68s/it]Training batches:  35%|███▍      | 9/26 [05:50<11:16, 39.82s/it]Training batches:  38%|███▊      | 10/26 [06:30<10:42, 40.16s/it]Training batches:  42%|████▏     | 11/26 [07:11<10:03, 40.23s/it]Training batches:  46%|████▌     | 12/26 [07:52<09:25, 40.42s/it]Training batches:  50%|█████     | 13/26 [08:33<08:48, 40.65s/it]Training batches:  54%|█████▍    | 14/26 [09:15<08:11, 40.98s/it]Training batches:  58%|█████▊    | 15/26 [09:55<07:27, 40.65s/it]Training batches:  62%|██████▏   | 16/26 [10:33<06:41, 40.13s/it]Training batches:  65%|██████▌   | 17/26 [11:14<06:02, 40.25s/it]Training batches:  69%|██████▉   | 18/26 [11:53<05:18, 39.84s/it]Training batches:  73%|███████▎  | 19/26 [12:35<04:43, 40.56s/it]Training batches:  77%|███████▋  | 20/26 [13:14<04:00, 40.13s/it]Training batches:  81%|████████  | 21/26 [13:55<03:21, 40.20s/it]Training batches:  85%|████████▍ | 22/26 [14:34<02:40, 40.09s/it]Training batches:  88%|████████▊ | 23/26 [15:13<01:59, 39.75s/it]Training batches:  92%|█████████▏| 24/26 [15:52<01:18, 39.38s/it]Training batches:  96%|█████████▌| 25/26 [16:30<00:39, 39.09s/it]Training batches: 100%|██████████| 26/26 [16:39<00:00, 29.90s/it]Training batches: 100%|██████████| 26/26 [16:39<00:00, 38.43s/it]
+Processing test data...
+Processing test data averaged...
+Averaging test data:   0%|          | 0/100 [00:00<?, ?it/s]Averaging test data:   8%|▊         | 8/100 [00:00<00:01, 75.52it/s]Averaging test data:  17%|█▋        | 17/100 [00:00<00:01, 79.25it/s]Averaging test data:  26%|██▌       | 26/100 [00:00<00:00, 79.79it/s]Averaging test data:  34%|███▍      | 34/100 [00:00<00:00, 78.11it/s]Averaging test data:  42%|████▏     | 42/100 [00:00<00:00, 77.00it/s]Averaging test data:  50%|█████     | 50/100 [00:00<00:00, 77.28it/s]Averaging test data:  58%|█████▊    | 58/100 [00:00<00:00, 77.12it/s]Averaging test data:  67%|██████▋   | 67/100 [00:00<00:00, 78.22it/s]Averaging test data:  76%|███████▌  | 76/100 [00:00<00:00, 79.19it/s]Averaging test data:  85%|████████▌ | 85/100 [00:01<00:00, 79.92it/s]Averaging test data:  93%|█████████▎| 93/100 [00:01<00:00, 79.44it/s]Averaging test data: 100%|██████████| 100/100 [00:01<00:00, 78.55it/s]
+Training shape: (22248, 960, 300)
+Test shape: (3000, 960, 300)
+Averaged test shape: (100, 960, 300)
+
+Creating 4 random training splits...
+Split 1 shape: (5562, 960, 300)
+Split 2 shape: (5562, 960, 300)
+Split 3 shape: (5562, 960, 300)
+Split 4 shape: (5562, 960, 300)
+
+Creating metadata
+Creating dataset metadata...
+
+Checking the prepared data
+Checking all_training_splits:   0%|          | 0/23 [00:00<?, ?it/s]Checking all_training_splits:   4%|▍         | 1/23 [00:01<00:26,  1.19s/it]Checking all_training_splits:   9%|▊         | 2/23 [00:02<00:23,  1.13s/it]Checking all_training_splits:  13%|█▎        | 3/23 [00:03<00:22,  1.12s/it]Checking all_training_splits:  17%|█▋        | 4/23 [00:04<00:21,  1.11s/it]Checking all_training_splits:  22%|██▏       | 5/23 [00:05<00:19,  1.10s/it]Checking all_training_splits:  26%|██▌       | 6/23 [00:06<00:18,  1.10s/it]Checking all_training_splits:  30%|███       | 7/23 [00:07<00:17,  1.10s/it]Checking all_training_splits:  35%|███▍      | 8/23 [00:08<00:16,  1.11s/it]Checking all_training_splits:  39%|███▉      | 9/23 [00:09<00:15,  1.11s/it]Checking all_training_splits:  43%|████▎     | 10/23 [00:11<00:14,  1.10s/it]Checking all_training_splits:  48%|████▊     | 11/23 [00:12<00:13,  1.10s/it]Checking all_training_splits:  52%|█████▏    | 12/23 [00:13<00:12,  1.10s/it]Checking all_training_splits:  57%|█████▋    | 13/23 [00:14<00:10,  1.10s/it]Checking all_training_splits:  61%|██████    | 14/23 [00:15<00:09,  1.10s/it]Checking all_training_splits:  65%|██████▌   | 15/23 [00:16<00:09,  1.17s/it]Checking all_training_splits:  70%|██████▉   | 16/23 [00:18<00:08,  1.21s/it]Checking all_training_splits:  74%|███████▍  | 17/23 [00:19<00:07,  1.23s/it]Checking all_training_splits:  78%|███████▊  | 18/23 [00:20<00:06,  1.24s/it]Checking all_training_splits:  83%|████████▎ | 19/23 [00:21<00:04,  1.25s/it]Checking all_training_splits:  87%|████████▋ | 20/23 [00:23<00:03,  1.26s/it]Checking all_training_splits:  91%|█████████▏| 21/23 [00:24<00:02,  1.27s/it]Checking all_training_splits:  96%|█████████▌| 22/23 [00:25<00:01,  1.27s/it]Checking all_training_splits: 100%|██████████| 23/23 [00:26<00:00,  1.03it/s]Checking all_training_splits: 100%|██████████| 23/23 [00:26<00:00,  1.13s/it]
+Checking split-test:   0%|          | 0/3 [00:00<?, ?it/s]Checking split-test:  33%|███▎      | 1/3 [00:00<00:01,  1.21it/s]Checking split-test:  67%|██████▋   | 2/3 [00:01<00:00,  1.20it/s]Checking split-test: 100%|██████████| 3/3 [00:02<00:00,  1.20it/s]Checking split-test: 100%|██████████| 3/3 [00:02<00:00,  1.20it/s]
+Largest difference (training responses): 5.9e-07
+Largest difference (test responses): 5.6e-07
+Largest difference (oracle in the metadata): 4.9e-08

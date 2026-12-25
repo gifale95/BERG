@@ -1,0 +1,20 @@
+SLURM_ARRAY_JOB_ID: 1
+monkey: monkeyF
+>>> TVSD Data preparation <<<
+
+Input arguments:
+monkey           monkeyF
+berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator
+tvsd_dir         /home/giffordale95/TVSD
+batch_size       1000
+create_splits    True
+
+Normalizing and splitting training and testing data
+Training trials: 22248
+Test trials: 3000
+Loading test data...
+Computing normalization parameters...
+Processing training data...
+Training batches:   0%|          | 0/26 [00:00<?, ?it/s]Training batches:   4%|▍         | 1/26 [03:52<1:37:00, 232.82s/it][2026-12-25T22:32:14.976] error: *** JOB 27120110 ON c146 CANCELLED AT 2026-12-25T22:32:14 DUE to SIGNAL Terminated ***
+[2026-12-25T22:35:17.001] error: *** JOB 27120110 STEPD TERMINATED ON c146 AT 2026-12-25T22:35:15 DUE TO JOB NOT ENDING WITH SIGNALS ***
+[2026-12-25T22:35:26.132] error: Container 103680 in cgroup plugin has 2 processes, giving up after 191 sec

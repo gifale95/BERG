@@ -189,8 +189,13 @@ class FMRIEncodingModel(BaseModelInterface):
             # Load the vision transformer
             self.feature_extractor = self._load_feature_extractor(self.device)
 
-            # Define the image preprocessing transform
-            self.transform = torchvision.models.ViT_B_32_Weights.IMAGENET1K_V1.transforms()
+            # Define the image preprocessing (same as during model training)
+            self.transform = trn.Compose([
+                trn.Lambda(lambda img: trn.CenterCrop(min(img.shape[-2:]))(img)),
+                trn.Resize((224,224), antialias=True),
+                trn.ConvertImageDtype(torch.float32),
+                trn.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+            ])
 
             # Load the scaler, PCA, and trained regression weights
             self.scaler, self.pca, self.lh_reg, self.rh_reg = \
