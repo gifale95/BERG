@@ -27,17 +27,35 @@ Description
 
 This encoding model consists of a linear mapping through linear regression of a vision transformer
 (Dosovitskiy et al., 2020) image features onto intracortical spiking activity. The ViT-B/32 model extracts
-features from all 12 transformer layers, using all 50 patch tokens per layer. Prior to
+features from all 12 transformer layers, using all 50 tokens per layer (49 patch tokens and the class token). Prior to
 mapping onto neural responses, the image features have been downsampled to 250 principal components using
 principal component analysis. The encoding models were trained on the THINGS Ventral Stream Spiking Dataset
-(TVSD) (Papale et al., Neuron 2025), simultaneous intracortical recordings from 1,024 electrodes across
-macaque ventral stream areas (V1, V4, IT) in response to natural images from the THINGS database
+(TVSD) (Papale et al., Neuron 2025), simultaneous intracortical recordings from 960 (monkey N) and 1,024 (monkey F)
+electrodes across macaque ventral stream areas (V1, V4, IT) in response to natural images from the THINGS database
 (Hebart et al., 2019).
 The encoding models are trained on either the full training data, or on four independent training data random splits.
 
-**Neural data**. Encoding models were trained on the preprocessed data preparation provided in the TVSD. Raw broadband signals (30 kHz) were band-pass filtered to extract high-frequency spiking activity, 
-and multi-unit activity (MUA) was obtained using threshold-based spike detection and smoothing, following the official TVSD pipeline. Responses were baseline-corrected and normalized per session, with area-specific time windows aligned to peak latencies (V1: 25–125 ms, V4: 50–150 ms, IT: 75–175 ms).
-The data were epoched from -100 ms to +199 ms relative to stimulus onset, resulting in 300 time points.
+**Neural data.** Encoding models were trained on the trial-wise multi-unit activity (MUA) provided in the TVSD
+(``THINGS_MUA_trials.mat``), preprocessed identically to the normalized MUA provided in the TVSD (``THINGS_normMUA.mat``).
+The only difference is that the responses were not averaged across time, and are therefore time-resolved.
+
+The data in ``THINGS_MUA_trials.mat`` had already undergone the following steps, applied by the TVSD authors:
+
+- **MUA extraction.** The raw broadband signals (30 kHz) were band-pass filtered (500–5,000 Hz), full-wave rectified, low-pass filtered (200 Hz), band-stop filtered to remove 50 Hz and 60 Hz noise (and their harmonics), and downsampled to 1 kHz. The resulting MUA reflects the summed spiking activity of the neurons around each electrode, without spike detection or sorting.
+- **Epoching.** The data were epoched from -100 ms to +199 ms relative to stimulus onset, resulting in 300 time points.
+
+The following steps were then applied, to reproduce the preprocessing of ``THINGS_normMUA.mat``:
+
+- **Electrode sorting.** The channels in ``THINGS_MUA_trials.mat`` are in the order of the recording system, which does not follow the arrays and areas. They were sorted by array and area using the channel mapping provided in the TVSD (``1024chns_mapping_20220105.mat``), which is the same for both monkeys. The resulting electrode order is the same as in ``THINGS_normMUA.mat``, with every 64 consecutive electrodes belonging to the same array.
+- **Normalization.** Independently for each electrode and recording day, the mean was subtracted from the responses, which were then divided by the standard deviation. The mean and standard deviation were computed across all test image trials of that day, and across all time points within the time window of the electrode's area (V1: 25–125 ms, V4: 50–150 ms, IT: 75–175 ms). These are the same time windows across which the responses in ``THINGS_normMUA.mat`` were averaged. Averaging each electrode's normalized responses across the time window of its area therefore results in the responses of ``THINGS_normMUA.mat``.
+
+Finally, 64 channels were removed from the V1 data of monkey N, since they belong to an array that was cut during surgery, and contain no neural signal.
+This results in 960 electrodes (15 arrays) for monkey N, and 1,024 electrodes (16 arrays) for monkey F.
+
+Some IT electrodes (52 in monkey N, 7 in monkey F) show a brief transient response of unknown origin between stimulus onset and
+the regular response (Papale et al., 2025). This transient response falls outside the time window of IT, but it is part of the
+time-resolved responses.
+
 More detailed preprocessing steps are described in the TVSD paper.
 
 **Model training partition.** Single-trial spiking responses to 22,248 unique images from the THINGS database, each
@@ -51,9 +69,13 @@ four different in silico spiking response predictions (i.e., repetitions) per im
 
 **Noise ceiling.** The noise ceiling was computed from the 30 repeated presentations of each test image,
 following the analytical procedure described in the Natural Scenes Dataset (NSD) paper (Allen et al., 2022).
+The metadata additionally contains the oracle correlation provided in the TVSD (``oracle``). This is the correlation between the
+responses to a single repetition of the test images and the average responses across the remaining 29 repetitions, averaged
+across all 30 repetitions. It is based on the responses of ``THINGS_normMUA.mat`` (i.e., averaged across time), and estimates
+the noise ceiling for predicting single trials.
 
-**Output.** Each encoding model predicts time-resolved spike responses for all 1024 electrodes (or user-specified
-subsets) across 300 time points for each input image.
+**Output.** Each encoding model predicts time-resolved, normalized MUA responses (in units of standard deviations) for all
+electrodes (960 for monkey N, 1,024 for monkey F), or for user-specified subsets, across 300 time points for each input image.
 
 Metadata
 --------
@@ -62,14 +84,16 @@ Metadata
 
     **times** : ``(300,)`` - Time points (-100ms to 199ms)
 
-    **electrode_order** : ``(1024,)`` - Electrode mapping order (0-based)
+    **electrode_order** : ``(n_electrodes,)`` - Channel of each electrode in THINGS_MUA_trials.mat (0-based)
+
+    **normalization_windows** : ``(n_electrodes, 2)`` - Start (excluded) and end (included) of the time window used to normalize each electrode (in ms)
 
     **monkey_id** : ``str`` - Monkey identifier
 
-    **n_electrodes** : ``int`` - Number of electrodes (1024)
+    **n_electrodes** : ``int`` - Number of electrodes (960 for monkey N, 1024 for monkey F)
 **roi**
 
-    **roi_assignments** : ``(1024,)`` - ROI assignment per electrode (0=V1, 1=V4, 2=IT)
+    **roi_assignments** : ``(n_electrodes,)`` - ROI assignment per electrode (0=V1, 1=V4, 2=IT)
 
     **roi_labels** : ``(3,)`` - ROI label names ['V1', 'V4', 'IT']
 **encoding_model**
@@ -88,9 +112,9 @@ Metadata
 
     **train_sequence_pos** : ``(22248,)`` - Position in 4-image sequence
 
-    **correlation_results** : ``(1024, 300)`` - Prediction accuracy (Pearson's r)
+    **correlation_results** : ``(n_electrodes, 300)`` - Prediction accuracy (Pearson's r)
 
-    **percent_noise_ceiling** : ``(1024, 300)`` - Noise ceiling normalized prediction accuracy (% of noise ceiling)
+    **percent_noise_ceiling** : ``(n_electrodes, 300)`` - Noise ceiling normalized prediction accuracy (% of noise ceiling)
 
     **single_training_split_{N}**: *Training data and encoding accuracy results for encoding models trained on training split N (N=1,2,3,4)*
 
@@ -105,9 +129,9 @@ Metadata
 
     **train_sequence_pos** : ``(5562,)`` - Position in 4-image sequence
 
-    **correlation_results** : ``(1024, 300)`` - Prediction accuracy (Pearson's r)
+    **correlation_results** : ``(n_electrodes, 300)`` - Prediction accuracy (Pearson's r)
 
-    **percent_noise_ceiling** : ``(1024, 300)`` - Noise ceiling normalized prediction accuracy (% of noise ceiling)
+    **percent_noise_ceiling** : ``(n_electrodes, 300)`` - Noise ceiling normalized prediction accuracy (% of noise ceiling)
 
     **test_img_ids** : ``(3000,)`` - Test stimulus IDs (individual trials)
 
@@ -119,13 +143,15 @@ Metadata
 
     **test_sequence_pos** : ``(3000,)`` - Position in sequence for test
 
-    **SNR** : ``(4, 1024)`` - Signal-to-noise ratio per day per electrode
+    **SNR** : ``(n_days, n_electrodes)`` - Signal-to-noise ratio per day per electrode (provided in the TVSD)
 
-    **SNR_max** : ``(1024,)`` - Best SNR across all days per electrode
+    **SNR_max** : ``(n_electrodes,)`` - Signal-to-noise ratio of the response to the preferred test image, per electrode (provided in the TVSD)
 
-    **ncsnr** : ``(1024, 300)`` - Neural cross-validated signal-to-noise ratio per electrode/timepoint
+    **oracle** : ``(n_electrodes,)`` - Oracle correlation (Pearson's r) per electrode (provided in the TVSD)
 
-    **noise_ceiling** : ``(1024, 300)`` - Noise ceiling per electrode/timepoint
+    **ncsnr** : ``(n_electrodes, 300)`` - Noise ceiling signal-to-noise ratio per electrode/timepoint
+
+    **noise_ceiling** : ``(n_electrodes, 300)`` - Noise ceiling per electrode/timepoint (in % of explained variance)
 
 Input
 -----
@@ -164,7 +190,7 @@ Output
        | 
        | The n_electrodes dimension corresponds to the number of electrodes in the selected ROI,
        | which varies by ROI and monkey.
-       | The third dimension corresponds to the timepoints (300).
+       | The last dimension corresponds to the timepoints (300).
        | 
        | Monkey N electrode count:
        |   - V1: 448
@@ -231,8 +257,8 @@ This function loads the encoding model.
        | **electrodes**
        |     **Type:** numpy.ndarray
        |     **Description:** Binary one-hot encoded vector indicating which electrodes to include.
-       |     Must have exactly the same length as the number of available electrode (1024).
-       |     Each position set to 1 indicates that timepoint should be included.
+       |     Must have exactly the same length as the number of available electrodes (960 for monkey N, 1024 for monkey F).
+       |     Each position set to 1 indicates that electrode should be included.
        |     **Example:** [0, 0, '...', 1, 1, 0]
        | 
        | **timepoints**
