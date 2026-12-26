@@ -63,9 +63,9 @@ for monkey in args.monkey:
     roi_data.append((roi_assignments, roi_labels))
     noise_ceiling_data.append(noise_ceiling)
 
-correlation_results = np.asarray(correlation_results)
-
-print(f"Correlation results shape: {correlation_results.shape}")
+# The two monkeys have different numbers of electrodes
+for monkey, results in zip(args.monkey, correlation_results):
+    print(f"Correlation results shape ({monkey}): {results.shape}")
 
 
 # =============================================================================
