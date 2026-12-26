@@ -1,16 +1,0 @@
-SLURM_ARRAY_JOB_ID: 0
-monkey: monkeyN
-train_split: single_training_split_1
->>> Train TVSD encoding models <<<
-
-Input arguments:
-monkey           monkeyN
-berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator
-things_dir       /scratch/ccn_datasets/things_database/images
-feature_batch_size 512
-n_pca_components 250
-train_split      single_training_split_1
-
-PCA seed:        285382336 (from "monkeyN_single_training_split_1")
-  0%|          | 0/11 [00:00<?, ?it/s]  9%|▉         | 1/11 [02:21<23:30, 141.04s/it] 18%|█▊        | 2/11 [04:16<18:53, 125.90s/it] 27%|██▋       | 3/11 [06:13<16:15, 121.94s/it] 36%|███▋      | 4/11 [08:16<14:16, 122.40s/it] 45%|████▌     | 5/11 [10:04<11:43, 117.28s/it] 55%|█████▍    | 6/11 [11:47<09:21, 112.30s/it] 64%|██████▎   | 7/11 [13:33<07:20, 110.11s/it] 73%|███████▎  | 8/11 [15:22<05:29, 109.74s/it] 82%|████████▏ | 9/11 [17:12<03:39, 109.88s/it] 91%|█████████ | 10/11 [18:56<01:48, 108.07s/it]100%|██████████| 11/11 [20:27<00:00, 102.85s/it]                                                Loading neural data...
-Fitting linear regression model...

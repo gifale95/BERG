@@ -29,7 +29,8 @@ monkey : str
 berg_dir : str
     Directory of the Brain Encoding Response Generator (BERG).
 tvsd_dir : str
-    Directory of the TVSD dataset.
+    Directory of the TVSD dataset:
+    https://doi.gin.g-node.org/10.12751/g-node.hc7zlv/
 batch_size : int
     Batch size for chunked processing to manage memory usage.
 create_splits : bool

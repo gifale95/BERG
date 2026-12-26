@@ -1,6 +1,0 @@
-SLURM_ARRAY_JOB_ID: 1
-monkey:
-usage: prepare_tvsd.py [-h] --monkey {monkeyN,monkeyF} --berg_dir BERG_DIR
-                       --tvsd_dir TVSD_DIR [--batch_size BATCH_SIZE]
-                       [--create_splits CREATE_SPLITS]
-prepare_tvsd.py: error: argument --monkey: expected one argument
