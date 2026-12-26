@@ -1,0 +1,29 @@
+SLURM_ARRAY_JOB_ID: 0
+monkey: monkeyN
+>>> TVSD Data preparation <<<
+
+Input arguments:
+monkey           monkeyN
+berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator/model_training_datasets
+tvsd_dir         /home/giffordale95/TVSD
+batch_size       1000
+create_splits    True
+
+Normalizing and splitting training and testing data
+Traceback (most recent call last):
+  File "/home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/01_prepare_data/train_dataset-tvsd/prepare_tvsd.py", line 150, in <module>
+    shuffled_indices = split_tvsd_data(things_mua_trials, output_dir, args.monkey, args.batch_size, electrode_info, args.create_splits)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/01_prepare_data/train_dataset-tvsd/utils.py", line 211, in split_tvsd_data
+    with h5py.File(filepath, 'r') as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/giffordale95/anaconda3/envs/berg/lib/python3.11/site-packages/h5py/_hl/files.py", line 564, in __init__
+    fid = make_fid(name, mode, userblock_size, fapl, fcpl, swmr=swmr)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/giffordale95/anaconda3/envs/berg/lib/python3.11/site-packages/h5py/_hl/files.py", line 238, in make_fid
+    fid = h5f.open(name, flags, fapl=fapl)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "h5py/_objects.pyx", line 56, in h5py._objects.with_phil.wrapper
+  File "h5py/_objects.pyx", line 57, in h5py._objects.with_phil.wrapper
+  File "h5py/h5f.pyx", line 102, in h5py.h5f.open
+FileNotFoundError: [Errno 2] Unable to synchronously open file (unable to open file: name = '/home/giffordale95/TVSD/monkeyN/THINGS_MUA_trials.mat', errno = 2, error message = 'No such file or directory', flags = 0, o_flags = 0)

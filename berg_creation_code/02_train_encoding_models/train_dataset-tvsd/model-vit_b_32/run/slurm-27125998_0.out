@@ -1,0 +1,15 @@
+SLURM_ARRAY_JOB_ID: 0
+monkey: monkeyN
+train_split: all_training_splits
+>>> Train TVSD encoding models <<<
+
+Input arguments:
+monkey           monkeyN
+berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator
+things_dir       /scratch/ccn_datasets/things_database/images
+feature_batch_size 512
+n_pca_components 250
+train_split      all_training_splits
+
+PCA seed:        1309268260 (from "monkeyN_all_training_splits")
+  0%|          | 0/44 [00:00<?, ?it/s]  2%|▏         | 1/44 [03:47<2:43:13, 227.75s/it]  5%|▍         | 2/44 [05:16<1:42:15, 146.08s/it]  7%|▋         | 3/44 [06:41<1:20:43, 118.13s/it]  9%|▉         | 4/44 [08:10<1:11:03, 106.59s/it] 11%|█▏        | 5/44 [27:55<5:21:58, 495.35s/it] 14%|█▎        | 6/44 [29:35<3:48:44, 361.17s/it] 16%|█▌        | 7/44 [34:49<3:33:06, 345.57s/it] 18%|█▊        | 8/44 [36:18<2:38:26, 264.07s/it] 20%|██        | 9/44 [37:43<2:01:23, 208.09s/it] 23%|██▎       | 10/44 [39:10<1:36:39, 170.57s/it] 25%|██▌       | 11/44 [40:35<1:19:21, 144.28s/it] 27%|██▋       | 12/44 [42:00<1:07:23, 126.37s/it] 30%|██▉       | 13/44 [43:27<59:04, 114.34s/it]   32%|███▏      | 14/44 [44:58<53:41, 107.40s/it]

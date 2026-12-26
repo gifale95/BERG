@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=train_tvsd
+#SBATCH --job-name=train_tvsd__single_splits
 #SBATCH --mail-type=end
-#SBATCH --mem=10000
-#SBATCH --time=20:00:00
+#SBATCH --mem=40000
+#SBATCH --time=02:00:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
@@ -11,8 +11,8 @@ declare -a monkey_all
 declare -a train_split_all
 index=0
 
-for m in 'monkeyN' 'monkeyF' ; do
-    for s in 'all_training_splits' 'single_training_split_1' 'single_training_split_2' 'single_training_split_3' 'single_training_split_4' ; do
+for m in 'monkeyN' ; do
+    for s in 'single_training_split_1' 'single_training_split_2' 'single_training_split_3' 'single_training_split_4' ; do
         monkey_all[$index]=$m
         train_split_all[$index]=$s
         ((index=index+1))

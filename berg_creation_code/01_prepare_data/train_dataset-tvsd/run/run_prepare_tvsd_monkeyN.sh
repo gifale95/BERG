@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=prepare_tvsd
+#SBATCH --job-name=prepare_tvsd_monkeyN
 #SBATCH --mail-type=end
 #SBATCH --mem=75000
 #SBATCH --time=01:00:00
@@ -10,7 +10,7 @@
 declare -a monkey_all
 index=0
 
-for m in 'monkeyN' 'monkeyF' ; do
+for m in 'monkeyN' ; do
     monkey_all[$index]=$m
     ((index=index+1))
 done

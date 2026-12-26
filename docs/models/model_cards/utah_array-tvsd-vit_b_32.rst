@@ -27,7 +27,7 @@ Description
 
 This encoding model consists of a linear mapping through linear regression of a vision transformer
 (Dosovitskiy et al., 2020) image features onto intracortical spiking activity. The ViT-B/32 model extracts
-features from all 12 transformer layers, using all 50 patch tokens per layer. Prior to
+features from all 12 transformer layers, using all 50 tokens per layer (49 patch tokens and the class token). Prior to
 mapping onto neural responses, the image features have been downsampled to 250 principal components using
 principal component analysis. The encoding models were trained on the THINGS Ventral Stream Spiking Dataset
 (TVSD) (Papale et al., Neuron 2025), simultaneous intracortical recordings from 960 (monkey N) and 1,024 (monkey F)
@@ -41,15 +41,20 @@ The only difference is that the responses were not averaged across time, and are
 
 The data in ``THINGS_MUA_trials.mat`` had already undergone the following steps, applied by the TVSD authors:
 
-- **MUA extraction.** The raw broadband signals (30 kHz) were band-pass filtered (500–5,000 Hz), full-wave rectified, low-pass filtered (200 Hz), band-stop filtered to remove line noise (50 and 60 Hz), and downsampled to 1 kHz. The resulting MUA reflects the summed spiking activity of the neurons around each electrode, without spike detection or sorting.
+- **MUA extraction.** The raw broadband signals (30 kHz) were band-pass filtered (500–5,000 Hz), full-wave rectified, low-pass filtered (200 Hz), band-stop filtered to remove 50 Hz and 60 Hz noise (and their harmonics), and downsampled to 1 kHz. The resulting MUA reflects the summed spiking activity of the neurons around each electrode, without spike detection or sorting.
 - **Epoching.** The data were epoched from -100 ms to +199 ms relative to stimulus onset, resulting in 300 time points.
 
 The following steps were then applied, to reproduce the preprocessing of ``THINGS_normMUA.mat``:
 
+- **Electrode sorting.** The channels in ``THINGS_MUA_trials.mat`` are in the order of the recording system, which does not follow the arrays and areas. They were sorted by array and area using the channel mapping provided in the TVSD (``1024chns_mapping_20220105.mat``), which is the same for both monkeys. The resulting electrode order is the same as in ``THINGS_normMUA.mat``, with every 64 consecutive electrodes belonging to the same array.
 - **Normalization.** Independently for each electrode and recording day, the mean was subtracted from the responses, which were then divided by the standard deviation. The mean and standard deviation were computed across all test image trials of that day, and across all time points within the time window of the electrode's area (V1: 25–125 ms, V4: 50–150 ms, IT: 75–175 ms). These are the same time windows across which the responses in ``THINGS_normMUA.mat`` were averaged. Averaging each electrode's normalized responses across the time window of its area therefore results in the responses of ``THINGS_normMUA.mat``.
-- **Electrode sorting.** The electrodes of monkey N were sorted by array, using the electrode mapping provided in the TVSD. The electrodes of monkey F were already sorted by array.
 
 Finally, 64 channels were removed from the V1 data of monkey N, since they belong to an array that was cut during surgery, and contain no neural signal.
+This results in 960 electrodes (15 arrays) for monkey N, and 1,024 electrodes (16 arrays) for monkey F.
+
+Some IT electrodes (52 in monkey N, 7 in monkey F) show a brief transient response of unknown origin between stimulus onset and
+the regular response (Papale et al., 2025). This transient response falls outside the time window of IT, but it is part of the
+time-resolved responses.
 
 More detailed preprocessing steps are described in the TVSD paper.
 
@@ -185,7 +190,7 @@ Output
        | 
        | The n_electrodes dimension corresponds to the number of electrodes in the selected ROI,
        | which varies by ROI and monkey.
-       | The third dimension corresponds to the timepoints (300).
+       | The last dimension corresponds to the timepoints (300).
        | 
        | Monkey N electrode count:
        |   - V1: 448

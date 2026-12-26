@@ -2,9 +2,9 @@ import os
 import numpy as np
 from scipy.stats import spearmanr
 
-data_dir = '/scratch/giffordale95/projects/brain-encoding-response-generator/model_training_datasets/train_dataset-tvsd'
+data_dir = '/home/giffordale95/brain-encoding-response-generator/model_training_datasets/train_dataset-tvsd'
 
-for monkey in ['monkeyN']:
+for monkey in ['monkeyF']:
     metadata = np.load(os.path.join(data_dir, f'tvsd_{monkey}_metadata.npy'),
         allow_pickle=True).item()
     electrode_order = metadata['utah_array']['electrode_order']

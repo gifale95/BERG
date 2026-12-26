@@ -1,0 +1,17 @@
+SLURM_ARRAY_JOB_ID: 0
+monkey: monkeyN
+>>> TVSD Data preparation <<<
+
+Input arguments:
+monkey           monkeyN
+berg_dir         /localscratch2/groupdata/giffordale95/brain-encoding-response-generator
+tvsd_dir         /localscratch2/groupdata/giffordale95/TVSD
+batch_size       1000
+create_splits    True
+Traceback (most recent call last):
+  File "/home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/01_prepare_data/train_dataset-tvsd/prepare_tvsd.py", line 139, in <module>
+    electrode_info = get_electrode_info(things_mua_trials, args.monkey)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/giffordale95/projects/brain-encoding-response-generator/github/BERG/berg_creation_code/01_prepare_data/train_dataset-tvsd/utils.py", line 44, in get_electrode_info
+    raise FileNotFoundError(f"Electrode mapping file not found at: {mapping_file}")
+FileNotFoundError: Electrode mapping file not found at: /localscratch2/groupdata/giffordale95/TVSD/monkeyN/_logs/1024chns_mapping_20220105.mat

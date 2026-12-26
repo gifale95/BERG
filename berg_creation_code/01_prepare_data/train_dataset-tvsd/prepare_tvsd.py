@@ -1,8 +1,8 @@
 """Prepare the preprocessed neural data from the THINGS Ventral Stream Spiking
 Dataset (Papale et al., Neuron 2025):
  - load the un-normalized, time-resolved responses (THINGS_MUA_trials.mat),
- - sort the electrodes of monkey N by array (the electrodes of monkey F are
-   already sorted), and remove its 64 unused channels,
+ - sort the electrodes by array and area, using the mapping provided in the TVSD,
+   and remove the 64 channels of monkey N's array that was cut during surgery,
  - normalize the responses as in THINGS_normMUA.mat, but keep all time points,
  - split training and test data,
  - create comprehensive metadata mapping,
@@ -52,7 +52,7 @@ tvsd_{monkey}_single_training_split_4.h5   : (5,562, n_electrodes, 300)
 
 tvsd_{monkey}_metadata.npy                 : 
 
-    'utah-array':
+    'utah_array':
         times                : (300,)   - Time points (-100 to 199ms)
         electrode_order      : (n_electrodes,) - Channel of each electrode in THINGS_MUA_trials.mat (0-based)
         normalization_windows: (n_electrodes, 2) - Start (excluded) and end (included) of the time window used to normalize each electrode, in ms
@@ -96,7 +96,7 @@ tvsd_{monkey}_metadata.npy                 :
 """
 
 import argparse
-from utils import split_tvsd_data, create_tvsd_metadata, check_normalization
+from utils import get_electrode_info, split_tvsd_data, create_tvsd_metadata, check_normalization
 import os
 
 # =============================================================================
@@ -131,6 +131,14 @@ things_mua_trials = os.path.join(monkey_path, "THINGS_MUA_trials.mat")
 things_mapping_file = os.path.join(monkey_path, "_logs/things_imgs.mat")
 
 # =============================================================================
+# Get the electrode information
+# =============================================================================
+# Get the channel, area and normalization window of each electrode. The electrodes
+# are sorted by array and area, since the channels in THINGS_MUA_trials.mat are in
+# the order of the recording system.
+electrode_info = get_electrode_info(things_mua_trials, args.monkey)
+
+# =============================================================================
 # Split training and test data
 # =============================================================================
 # Load raw neural data, normalize it, and split it into training and test
@@ -139,7 +147,7 @@ things_mapping_file = os.path.join(monkey_path, "_logs/things_imgs.mat")
 # noise ceiling estimation.
 print("")
 print("Normalizing and splitting training and testing data")
-shuffled_indices = split_tvsd_data(things_mua_trials, output_dir, args.monkey, args.batch_size, args.create_splits)
+shuffled_indices = split_tvsd_data(things_mua_trials, output_dir, args.monkey, args.batch_size, electrode_info, args.create_splits)
 
 # =============================================================================
 # Create dataset metadata
@@ -153,6 +161,7 @@ create_tvsd_metadata(
     things_mapping_file=things_mapping_file, 
     output_dir=output_dir,
     monkey_id=args.monkey,
+    electrode_info=electrode_info,
     create_splits=args.create_splits,
     shuffled_indices=shuffled_indices
 )
@@ -164,4 +173,4 @@ create_tvsd_metadata(
 # in the responses of THINGS_normMUA.mat, and in the oracle of the metadata.
 print("")
 print("Checking the prepared data")
-check_normalization(things_mua_trials, output_dir, args.monkey, args.batch_size)
+check_normalization(things_mua_trials, output_dir, args.monkey, args.batch_size, electrode_info)

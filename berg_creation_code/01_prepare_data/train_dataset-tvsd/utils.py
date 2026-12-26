@@ -9,18 +9,19 @@ import scipy.io
 # =============================================================================
 # Get the electrode information
 # =============================================================================
-# In THINGS_normMUA.mat the electrodes are sorted by array (64 electrodes per
-# array), which is the order that the area ranges and the electrode quality
-# metrics refer to. In THINGS_MUA_trials.mat this is only the case for monkey F,
-# whereas the channels of monkey N are in recording order.
+# The channels in THINGS_MUA_trials.mat are in the order of the recording system,
+# which does not follow the arrays and areas (see the README of the TVSD). The TVSD
+# provides the mapping that sorts them by array (64 electrodes per array), which is
+# the same for both monkeys. The electrodes in THINGS_normMUA.mat are already sorted
+# with this mapping (see "norm_MUA.m" in the TVSD code).
 
 
 def get_electrode_info(filepath, monkey_id):
     """Get the channel, area and normalization window of each electrode.
     
     The electrodes are sorted by array, as in THINGS_normMUA.mat. For monkey N,
-    the 64 channels of the sixth V1 array are removed, because this array was cut
-    during surgery (Papale et al., 2025) and its channels only contain noise.
+    the 64 channels of the sixth array (V1) are removed, because this array was cut
+    during surgery (Papale et al., 2025), and its channels only contain noise.
     
     Parameters
     ----------
@@ -37,21 +38,16 @@ def get_electrode_info(filepath, monkey_id):
         'roi_assignments': (n_electrodes,) - ROI assignment per electrode (0=V1, 1=V4, 2=IT)
         'normalization_windows': (n_electrodes, 2) - Start (excluded) and end (included) of the time window used to normalize each electrode, in ms
     """
-    if monkey_id == 'monkeyN':
-        # Sort the channels by array, using the electrode mapping of the TVSD
-        mapping_file = os.path.join(os.path.dirname(filepath), "_logs", "1024chns_mapping_20220105.mat")
-        if not os.path.exists(mapping_file):
-            raise FileNotFoundError(f"Electrode mapping file not found at: {mapping_file}")
-        
-        mapping_data = scipy.io.loadmat(mapping_file)
-        electrode_order = mapping_data["mapping"][0].astype(int) - 1  # Convert to 0-based indexing
-    elif monkey_id == 'monkeyF':
-        # The channels are already sorted by array, since the TVSD applied the
-        # electrode mapping during MUA extraction (see "extract_MUA_v2.m")
-        electrode_order = np.arange(1024)
+    # Load the channel of each electrode, for the electrodes sorted by array
+    mapping_file = os.path.join(os.path.dirname(filepath), "_logs", "1024chns_mapping_20220105.mat")
+    if not os.path.exists(mapping_file):
+        raise FileNotFoundError(f"Electrode mapping file not found at: {mapping_file}")
+    
+    mapping_data = scipy.io.loadmat(mapping_file)
+    electrode_order = mapping_data["mapping"][0].astype(int) - 1  # Convert to 0-based indexing
     
     # Create ROI assignment array (1024 elements with values 0, 1, 2), for the
-    # electrodes sorted by array (see Figure 2 in Papale et al., 2025)
+    # electrodes sorted by array (see "norm_MUA.m" in the TVSD code)
     roi_assignments = np.zeros(1024, dtype=int)
     
     if monkey_id == 'monkeyN':
@@ -84,8 +80,8 @@ def get_electrode_info(filepath, monkey_id):
 # =============================================================================
 # Normalize the responses
 # =============================================================================
-# Same normalization as in THINGS_normMUA.mat (see "norm_MUA.m" in the TVSD), but
-# applied to each time point instead of to the average across time.
+# Same normalization as in THINGS_normMUA.mat (see "norm_MUA.m" in the TVSD code),
+# but applied to each time point instead of to the average across time.
 
 
 def compute_normalization_params(test_data, test_days, times, normalization_windows):
@@ -163,7 +159,7 @@ def normalize_responses(data, days, means, stds):
 # noise ceiling estimation.
 
 
-def split_tvsd_data(filepath, output_dir, monkey_id, batch_size, create_splits=True):
+def split_tvsd_data(filepath, output_dir, monkey_id, batch_size, electrode_info, create_splits=True):
     """Normalize TVSD neural data, and split it into training and test partitions.
     
     Load raw neural recordings (25,248 trials) with the electrodes sorted by array,
@@ -184,6 +180,9 @@ def split_tvsd_data(filepath, output_dir, monkey_id, batch_size, create_splits=T
         Monkey identifier for file naming.
     batch_size : int
         Batch size for chunked processing.
+    electrode_info : dict
+        Channel, area and normalization window of each electrode, from
+        get_electrode_info.
     create_splits : bool, optional
         Whether to create 4 random training splits (default: True).
         
@@ -206,8 +205,6 @@ def split_tvsd_data(filepath, output_dir, monkey_id, batch_size, create_splits=T
     tvsd_{monkey}_single_training_split_3.h5 : (5,562, n_electrodes, 300)
     tvsd_{monkey}_single_training_split_4.h5 : (5,562, n_electrodes, 300)
     """
-    # Get the channel and normalization window of each electrode
-    electrode_info = get_electrode_info(filepath, monkey_id)
     electrode_order = electrode_info['electrode_order']
     n_electrodes = len(electrode_order)
     
@@ -463,7 +460,7 @@ def load_things_mapping(mat_file_path):
     return train_df, test_df
 
 
-def create_tvsd_metadata(original_filepath, things_mapping_file, output_dir, monkey_id, create_splits=True, shuffled_indices=None):
+def create_tvsd_metadata(original_filepath, things_mapping_file, output_dir, monkey_id, electrode_info, create_splits=True, shuffled_indices=None):
     """Create comprehensive metadata file for TVSD dataset.
     
     Generate metadata linking neural responses to THINGS database images through
@@ -489,6 +486,9 @@ def create_tvsd_metadata(original_filepath, things_mapping_file, output_dir, mon
         Output directory for processed data files.
     monkey_id : str
         Monkey identifier for file naming.
+    electrode_info : dict
+        Channel, area and normalization window of each electrode, from
+        get_electrode_info.
     create_splits : bool, optional
         Whether to create metadata for 4 random training splits (default: True).
     shuffled_indices : ndarray or None
@@ -506,9 +506,6 @@ def create_tvsd_metadata(original_filepath, things_mapping_file, output_dir, mon
     with h5py.File(original_filepath, 'r') as f:
         ALLMAT = f['ALLMAT'][:]
         tb = f['tb'][:].flatten()
-    
-    # Get the channel, area and normalization window of each electrode
-    electrode_info = get_electrode_info(original_filepath, monkey_id)
     
     # ROI labels 
     roi_labels = np.array(['V1', 'V4', 'IT'])
@@ -631,11 +628,11 @@ def create_tvsd_metadata(original_filepath, things_mapping_file, output_dir, mon
 # =============================================================================
 
 
-def check_normalization(original_filepath, output_dir, monkey_id, batch_size, tolerance=1e-2):
+def check_normalization(original_filepath, output_dir, monkey_id, batch_size, electrode_info, tolerance=1e-2):
     """Check that the prepared data match THINGS_normMUA.mat.
     
     Average the saved responses across the time window of each electrode, and
-    compare them with THINGS_normMUA.mat, trial by trial and electrode by electrode.
+    compare them with THINGS_normMUA.mat, for each trial and electrode.
     Then compute the oracle from the saved responses, and compare it with the
     oracle in the metadata, to make sure that the neural data and the metadata
     contain the same electrodes, in the same order.
@@ -650,11 +647,13 @@ def check_normalization(original_filepath, output_dir, monkey_id, batch_size, to
         Monkey identifier for file naming.
     batch_size : int
         Batch size for chunked processing.
+    electrode_info : dict
+        Channel, area and normalization window of each electrode, from
+        get_electrode_info.
     tolerance : float, optional
         Largest difference allowed (default: 1e-2). The responses are in units of
         standard deviations, and the oracle is a correlation.
     """
-    electrode_info = get_electrode_info(original_filepath, monkey_id)
     norm_mua_rows = electrode_info['norm_mua_rows']
     windows = electrode_info['normalization_windows']
     
@@ -666,15 +665,13 @@ def check_normalization(original_filepath, output_dir, monkey_id, batch_size, to
     test_ids = ALLMAT[2, test_mask].astype(int)
     
     # Load the normalized responses of the TVSD. The training responses are sorted
-    # by image, and the test responses by image and repetition: Sort them by trial.
+    # by image (sort them by trial), and the repetitions of the test images by trial.
     norm_mua_filepath = os.path.join(os.path.dirname(original_filepath), "THINGS_normMUA.mat")
     with h5py.File(norm_mua_filepath, 'r') as f:
         train_norm_mua = f['train_MUA'][:][train_ids - 1][:, norm_mua_rows]
-        test_mua_reps = f['test_MUA_reps'][:][:, :, norm_mua_rows]
+        # Shape: (n_trials, n_electrodes)
+        test_norm_mua = f['test_MUA_reps'][:][:, :, norm_mua_rows]
         # Shape: (n_repetitions, n_images, n_electrodes)
-    test_norm_mua = np.zeros((len(test_ids), len(norm_mua_rows)))
-    for i, img in enumerate(np.unique(test_ids)):
-        test_norm_mua[test_ids == img] = test_mua_reps[:, i]
     
     # Weights that average the responses across the time window of each electrode
     weights = ((times > windows[:, :1]) & (times <= windows[:, 1:])).astype(np.float64)
@@ -692,12 +689,13 @@ def check_normalization(original_filepath, output_dir, monkey_id, batch_size, to
                 responses[split][start_idx:end_idx] = np.einsum('ijk,jk->ij',
                     f['neural_data'][start_idx:end_idx], weights)
     
+    # Reshape the test responses to (Repetitions x Images x Electrodes)
+    test_responses = np.stack([responses['split-test'][test_ids == img] for img in np.unique(test_ids)], axis=1)
+    
     # Compute the oracle from the saved test responses (i.e., the correlation of
     # each repetition with the mean of the others, averaged across repetitions)
-    test_reps = np.stack([responses['split-test'][test_ids == img] for img in np.unique(test_ids)], axis=1)
-    # Shape: (n_repetitions, n_images, n_electrodes)
-    other_reps = (test_reps.sum(0) - test_reps) / (len(test_reps) - 1)
-    test_reps = test_reps - test_reps.mean(1, keepdims=True)
+    other_reps = (test_responses.sum(0) - test_responses) / (len(test_responses) - 1)
+    test_reps = test_responses - test_responses.mean(1, keepdims=True)
     other_reps = other_reps - other_reps.mean(1, keepdims=True)
     oracle = (test_reps * other_reps).sum(1) / np.sqrt((test_reps**2).sum(1) * (other_reps**2).sum(1))
     oracle = oracle.mean(0)
@@ -707,12 +705,14 @@ def check_normalization(original_filepath, output_dir, monkey_id, batch_size, to
     
     comparisons = {
         'training responses': (responses['all_training_splits'], train_norm_mua),
-        'test responses': (responses['split-test'], test_norm_mua),
+        'test responses': (test_responses, test_norm_mua),
         'oracle in the metadata': (metadata['encoding_model']['oracle'], oracle)}
     for name, (values, reference) in comparisons.items():
         print(f"Largest difference ({name}): {np.nanmax(np.abs(values - reference)):.1e}")
         match = np.isclose(values, reference, rtol=0, atol=tolerance, equal_nan=True)
-        if not match.all():
-            n_mismatch = (~np.atleast_2d(match).all(0)).sum()
+        mismatch = ~match.reshape(-1, len(norm_mua_rows)).all(0)
+        if mismatch.any():
+            arrays = np.unique(norm_mua_rows[mismatch] // 64) + 1
             raise ValueError(f"Mismatch between the prepared data and THINGS_normMUA.mat "
-                             f"({name}, {n_mismatch} of {len(norm_mua_rows)} electrodes)")
+                             f"({name}, {mismatch.sum()} of {len(norm_mua_rows)} electrodes, "
+                             f"arrays {arrays.tolist()})")

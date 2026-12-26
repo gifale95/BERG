@@ -1,0 +1,24 @@
+SLURM_ARRAY_JOB_ID: 1
+monkey: monkeyF
+>>> TVSD Data preparation <<<
+
+Input arguments:
+monkey           monkeyF
+berg_dir         /scratch/giffordale95/projects/brain-encoding-response-generator
+tvsd_dir         /home/giffordale95/TVSD
+batch_size       1000
+create_splits    True
+
+Normalizing and splitting training and testing data
+Training trials: 22248
+Test trials: 3000
+Loading test data...
+Computing normalization parameters...
+Processing training data...
+Training batches:   0%|          | 0/26 [00:00<?, ?it/s]Training batches:   4%|▍         | 1/26 [00:34<14:30, 34.84s/it]Training batches:   8%|▊         | 2/26 [01:12<14:34, 36.43s/it]Training batches:  12%|█▏        | 3/26 [01:50<14:18, 37.32s/it]Training batches:  15%|█▌        | 4/26 [02:28<13:48, 37.64s/it]Training batches:  19%|█▉        | 5/26 [03:06<13:13, 37.80s/it]Training batches:  23%|██▎       | 6/26 [03:46<12:50, 38.51s/it]Training batches:  27%|██▋       | 7/26 [04:26<12:19, 38.90s/it]Training batches:  31%|███       | 8/26 [05:07<11:50, 39.45s/it]Training batches:  35%|███▍      | 9/26 [05:47<11:17, 39.84s/it]Training batches:  38%|███▊      | 10/26 [06:28<10:40, 40.03s/it]Training batches:  42%|████▏     | 11/26 [07:09<10:04, 40.30s/it]Training batches:  46%|████▌     | 12/26 [07:50<09:27, 40.57s/it]Training batches:  50%|█████     | 13/26 [08:31<08:48, 40.64s/it]Training batches:  54%|█████▍    | 14/26 [09:13<08:13, 41.13s/it]Training batches:  58%|█████▊    | 15/26 [09:54<07:30, 40.94s/it]Training batches:  62%|██████▏   | 16/26 [10:35<06:51, 41.19s/it]Training batches:  65%|██████▌   | 17/26 [11:17<06:11, 41.30s/it]Training batches:  69%|██████▉   | 18/26 [11:58<05:31, 41.39s/it]Training batches:  73%|███████▎  | 19/26 [12:39<04:48, 41.24s/it]Training batches:  77%|███████▋  | 20/26 [13:18<04:02, 40.44s/it]Training batches:  81%|████████  | 21/26 [13:58<03:22, 40.41s/it]Training batches:  85%|████████▍ | 22/26 [14:41<02:44, 41.24s/it]Training batches:  88%|████████▊ | 23/26 [15:23<02:04, 41.38s/it]Training batches:  92%|█████████▏| 24/26 [16:07<01:24, 42.22s/it]Training batches:  96%|█████████▌| 25/26 [16:49<00:42, 42.07s/it]Training batches: 100%|██████████| 26/26 [16:57<00:00, 31.88s/it]Training batches: 100%|██████████| 26/26 [16:57<00:00, 39.14s/it]
+Processing test data...
+Processing test data averaged...
+Averaging test data:   0%|          | 0/100 [00:00<?, ?it/s]Averaging test data:   7%|▋         | 7/100 [00:00<00:01, 61.48it/s]Averaging test data:  14%|█▍        | 14/100 [00:00<00:01, 62.26it/s]Averaging test data:  21%|██        | 21/100 [00:00<00:01, 62.94it/s]Averaging test data:  28%|██▊       | 28/100 [00:00<00:01, 62.95it/s]Averaging test data:  35%|███▌      | 35/100 [00:00<00:01, 63.51it/s]Averaging test data:  42%|████▏     | 42/100 [00:00<00:00, 64.26it/s]Averaging test data:  49%|████▉     | 49/100 [00:00<00:00, 64.33it/s]Averaging test data:  56%|█████▌    | 56/100 [00:00<00:00, 62.87it/s]Averaging test data:  63%|██████▎   | 63/100 [00:01<00:00, 61.96it/s]Averaging test data:  70%|███████   | 70/100 [00:01<00:00, 62.71it/s]Averaging test data:  77%|███████▋  | 77/100 [00:01<00:00, 62.29it/s]Averaging test data:  84%|████████▍ | 84/100 [00:01<00:00, 63.53it/s]Averaging test data:  91%|█████████ | 91/100 [00:01<00:00, 64.90it/s]Averaging test data:  98%|█████████▊| 98/100 [00:01<00:00, 65.91it/s]Averaging test data: 100%|██████████| 100/100 [00:01<00:00, 63.89it/s]
+[2026-12-26T10:04:15.030] error: *** JOB 27123814 ON c062 CANCELLED AT 2026-12-26T10:04:15 DUE TO TIME LIMIT ***
+[2026-12-26T10:07:17.001] error: *** JOB 27123814 STEPD TERMINATED ON c062 AT 2026-12-26T10:07:15 DUE TO JOB NOT ENDING WITH SIGNALS ***
+[2026-12-26T10:07:26.113] error: Container 3535833 in cgroup plugin has 2 processes, giving up after 191 sec
