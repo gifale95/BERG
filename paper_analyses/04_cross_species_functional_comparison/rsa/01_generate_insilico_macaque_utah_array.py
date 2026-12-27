@@ -37,7 +37,7 @@ import torch
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
-parser.add_argument('--subjects', default=['N', 'F'], type=str)
+parser.add_argument('--subjects', default=['N', 'F'], type=list)
 parser.add_argument('--images', default='tvsd', type=str)
 parser.add_argument('--berg_dir', default='/scratch/giffordale95/projects/brain-encoding-response-generator', type=str)
 parser.add_argument('--things_dir', default='/scratch/giffordale95/datasets/image_sets/things_database', type=str)

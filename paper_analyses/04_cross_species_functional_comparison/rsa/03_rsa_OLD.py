@@ -169,8 +169,7 @@ def partial_correlation(rdm_human, rdms_animal, roi_animal, animal_time):
     # Get the animal RDM for the ROI of interest and for the other ROIs
     rdm_ani_roi = rdms_animal[roi_animal]
     other_rois = [roi for roi in rdms_animal.keys() if roi != roi_animal]
-    rdm_ani_other = np.transpose(np.array(
-        [rdms_animal[roi] for roi in other_rois]), (1,0,2))
+    rdm_ani_other = np.stack([rdms_animal[roi] for roi in other_rois], 1)
 
     if animal_time == 'averaged':
         # Regress out the variance of the other animal ROIs from the human and
