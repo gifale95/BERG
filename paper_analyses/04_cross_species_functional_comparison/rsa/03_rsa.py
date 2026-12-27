@@ -1,34 +1,48 @@
-"""Perform searchlight RSA between human fMRI or EEG and monkey or mice
-responses to images.
+"""Perform RSA between human (fMRI or EEG) and animal (monkey or mice) in
+silico responses to images.
+
+The RSA is performed independently for each human fMRI ROI or EEG time point,
+and independently for each animal ROI (and optionally time point if using
+time-resolved animal data).
+
+This code additionally computes partial correlation scores for each animal ROI,
+isolating the human neural response variance uniquely explained by each animal
+ROI (i.e., the human variance explained beyond the remaining animal ROIs). 
 
 Parameters
 ----------
-encoding_model : str
-    The name of BERG's encoding model used for generating the in silico fMRI
-    responses in fsavarage space.
-subject : int
-    The subject identifier for the fMRI encoding models. Since the used
-    encoding models are trained on NSD data, valid subject identifiers
-    are integers from 1 to 8.
-hemisphere : str
-    String containing the hemisphere used for the analyses. Possible values 
-    are: 'lh' (left hemisphere) and 'rh' (right hemisphere).
-criterion : str
-    Criterion to define the searchlight neighborhood: 'radius' for all vertices
-    within a geodesic radius, 'nearest' for k-nearest neighbors.
-radius_mm : float
-    Geodesic radius in millimeters (default = 10 mm), if criterion is 'radius'.
-k : int
-    Number of nearest geodesic neighbors (default = 10), if criterion is
-    'nearest'.
+human_neural_data_type : str
+    Whether the human neural data is fMRI ('human_fmri') or EEG ('human_eeg').
+human_encoding_model : str
+    The name of BERG's encoding model used for generating the in silico human
+    neural responses.
+human_fmri_subjects : list
+    The subject identifiers for the fMRI encoding models. Since the used
+    encoding models are trained on NSD data, valid subject identifiers are
+    integers from 1 to 8.
+human_eeg_subjects : list
+    The subject identifiers for the EEG encoding models. Since the used
+    encoding models are trained on THINGS EEG2 data, valid subject identifiers
+    are integers from 1 to 10.
+animal_neural_data_type : str
+    Whether the anmial neural data is macaque ('macaque_utah_array') or mice
+    ('mice_2pc').
+animal_encoding_model : str
+    The name of BERG's encoding model used for generating the in silico animal
+    neural responses.
+macaque_subjects : list
+    List of subject identifiers for the macaque encoding models. Since the used
+    encoding models are trained on TVSD data, valid subject identifiers are
+    integers 'N' and 'F'.
+animal_time : str
+    If 'resolved', use the resolved macaque and mice neural response time
+    courses. If 'averaged', use time-averaged responses.
+images : str
+    If 'tvsd', use the 100 testing images from TVSD.
+    If 'things_eeg_2', use the 200 testing images from THINGS EEG2.
+    If 'nsd', use the 515 testing images from NSD.
 berg_dir : str
     Directory of the BERG.
-nsd_dir : str
-    Directory of the Natural Scenes Dataset.
-    https://naturalscenesdataset.org/
-coco_dir : str
-    Directory of the COCO dataset.
-    https://cocodataset.org/
 
 """
 
@@ -36,23 +50,20 @@ import argparse
 import os
 import numpy as np
 from tqdm import tqdm
-from berg import BERG
-import pandas as pd
-from pycocotools.coco import COCO
-from sentence_transformers import SentenceTransformer
 from scipy.stats import pearsonr
-import h5py
+from sklearn.linear_model import LinearRegression
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
-parser.add_argument('--subject', default=1, type=int)
-parser.add_argument('--hemisphere', default='lh', type=str)
-parser.add_argument('--criterion', default='nearest', type=str)
-parser.add_argument('--radius_mm', default=10, type=float)
-parser.add_argument('--k', default=100, type=int)
+parser.add_argument('--human_neural_data_type', type=str, default='human_fmri')
+parser.add_argument('--human_encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
+parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
+parser.add_argument('--human_eeg_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], type=list)
+parser.add_argument('--animal_neural_data_type', type=str, default='macaque_utah_array')
+parser.add_argument('--animal_encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
+parser.add_argument('--macaque_subjects', type=list, default=['N', 'F'])
+parser.add_argument('--animal_time', type=str, default='resolved')
+parser.add_argument('--images', default='tvsd', type=str)
 parser.add_argument('--berg_dir', default='/scratch/giffordale95/projects/brain-encoding-response-generator', type=str)
-parser.add_argument('--nsd_dir', default='/scratch/giffordale95/datasets/natural-scenes-dataset', type=str)
-parser.add_argument('--coco_dir', default='/scratch/giffordale95/datasets/image_sets/coco', type=str)
 args, unknown = parser.parse_known_args()
 
 print('>>> RSA <<<')
@@ -62,151 +73,251 @@ for key, val in vars(args).items():
 
 
 # =============================================================================
-# Define the vectorized correlation function
+# Load the RDMs
 # =============================================================================
-def corr_matrix(X):
+# Load the human RDMs
+human_rdms = []
+human_metadata = []
+data_dir = os.path.join(args.berg_dir, 'cross_species_functional_comparison',
+    'rsa', 'rdms', f'images-{args.images}', args.human_neural_data_type,
+    args.human_encoding_model)
+if args.human_neural_data_type == 'human_fmri':
+    subjects = args.human_fmri_subjects
+elif args.human_neural_data_type == 'human_eeg':
+    subjects = args.human_eeg_subjects
+for sub in subjects:
+    file_name = f'{args.human_neural_data_type}_rdms_sub-{sub:02d}.npy'
+    data = np.load(os.path.join(data_dir, file_name), allow_pickle=True).item()
+    human_rdms.append(data['rdms'])
+    human_metadata.append(data['metadata'])
+    del data
+
+# Load the animal RDMs
+animal_rdms = []
+animal_metadata = []
+data_dir = os.path.join(args.berg_dir, 'cross_species_functional_comparison',
+    'rsa', 'rdms', f'images-{args.images}', args.animal_neural_data_type,
+    args.animal_encoding_model)
+if args.animal_neural_data_type == 'macaque_utah_array':
+    for sub in args.macaque_subjects:
+        file_name = \
+            f'macaque_utah_array_rdms_sub-{sub}_time-{args.animal_time}.npy'
+        data = np.load(os.path.join(data_dir, file_name),
+            allow_pickle=True).item()
+        animal_rdms.append(data['rdms'])
+        animal_metadata.append(data['metadata'])
+        del data
+elif args.animal_neural_data_type == 'mice_2pc':
+    file_name = f'mice_2pc_rdms_time-{args.animal_time}.npy'
+    data = np.load(os.path.join(data_dir, file_name), allow_pickle=True).item()
+    animal_rdms.append(data['rdms'])
+    animal_metadata.append(data['metadata'])
+    del data
+
+
+# =============================================================================
+# Correlation and partial correlation functions
+# =============================================================================
+def correlation(rdm_human, rdm_animal, animal_time):
     """
-    Computes the correlation matrix of the input data.
-    Parameters
+    Compute the correlation between human and animal RDMs.
     ----------
-    X : (N, M) float array
-        Input data matrix with N features and M samples.
+    rdm_human : float
+        The human RDM.
+    rdm_animal : float
+        The animal RDM.
+    animal_time : str
+        Whether the animal RDM time is 'averaged' or 'resolved'.
 
     Returns
     -------
-    corr : (M, M) float array
-        Correlation matrix of the input data.
+    corr : float
+        RSA correlation score
     """
 
-    Xc = X - X.mean(axis=0)
-    Xc /= np.sqrt((Xc**2).sum(axis=0))
+    if animal_time == 'averaged':
+        corr = pearsonr(rdm_human, rdm_animal)[0]
+    elif animal_time == 'resolved':
+        n_times = rdm_animal.shape[1]
+        corr = np.zeros(n_times)
+        for t in range(n_times):
+            corr[t] = pearsonr(rdm_human, rdm_animal[:,t])[0]
 
-    return (Xc.T @ Xc).astype(np.float32)
-
-
-# =============================================================================
-# Load the test image number
-# =============================================================================
-# The test images consist of the 515 images that all NSD subjects saw for three
-# times, and which were used to test BERG's encoding models
-
-# Initialize BERG
-berg = BERG(berg_dir=args.berg_dir)
-
-# Get the test image number
-metadata = berg.get_model_metadata(
-    'fmri-nsd_fsaverage-huze',
-    subject=1
-)
-test_img_num = metadata['encoding_models']['test_img_num']
+    return corr
 
 
-# =============================================================================
-# Load the in silico fMRI responses
-# =============================================================================
-data_dir = os.path.join(args.berg_dir, 'insilico_capture_of_neural_signatures',
-    'fmri', 'llm_modeling', 'insilico_fmri_responses', args.encoding_model,
-    'insilico_fmri_responses_sub-'+format(args.subject, '02')+'_'+
-    args.hemisphere+'.npy')
+def partial_correlation(rdm_human, rdms_animal, roi_animal, animal_time):
+    """
+    Compute the partial correlation between human and animal RDMs to quantify
+    the human variance uniquely explained by each animal ROI.
+    ----------
+    rdm_human : float
+        The human RDM.
+    rdms_animal : float
+        The animal RDMs (all ROIs).
+    roi_animal : str
+        The animal ROI for which the partial correlation is computed.
+    animal_time : str
+        Whether the animal RDM time is 'averaged' or 'resolved'.
 
-data = np.load(data_dir, allow_pickle=True).item()
-fmri = data['fmri'].astype(np.float32)
-metadata = data['metadata']
+    Returns
+    -------
+    part_corr : float
+        RSA partial correlation score
+    """
 
+    # Get the animal RDM for the ROI of interest and for the other ROIs
+    rdm_ani_roi = rdms_animal[roi_animal]
+    other_rois = [roi for roi in rdms_animal.keys() if roi != roi_animal]
+    rdm_ani_other = np.transpose(np.array(
+        [rdms_animal[roi] for roi in other_rois]), (1,0,2))
 
-# =============================================================================
-# Create the LLM RDM
-# =============================================================================
-# Load the LLM
-embedding_model = SentenceTransformer('all-mpnet-base-v2')
+    if animal_time == 'averaged':
+        # Regress out the variance of the other animal ROIs from the human and
+        # animal RDMs
+        reg = LinearRegression()
+        reg.fit(rdm_ani_other, np.expand_dims(rdm_human, -1))
+        rdm_human_resid = rdm_human - np.squeeze(reg.predict(rdm_ani_other))
+        reg.fit(rdm_ani_other, np.expand_dims(rdm_ani_roi, -1))
+        rdm_ani_roi_resid = rdm_ani_roi - np.squeeze(reg.predict(rdm_ani_other))
+        # Compute the partial correlation results on the residuals
+        part_corr = pearsonr(rdm_human_resid, rdm_ani_roi_resid)[0]
 
-# Load the NSD image COCO IDs
-info_dir = os.path.join(args.nsd_dir, 'nsddata', 'experiments', 'nsd',
-    'nsd_stim_info_merged.csv') 
-nsd_stim_info = np.array(pd.read_csv(info_dir, sep=',', header=0))
-cocoId = nsd_stim_info[:,1]
-cocoSplit = nsd_stim_info[:,2]
+    if animal_time == 'resolved':
+        # Loop across animal time points
+        n_times = rdm_ani_roi.shape[1]
+        part_corr = np.zeros(n_times)
+        for t in range(n_times):
+            # Regress out the variance of the other animal ROIs from the human
+            # and animal RDMs
+            reg = LinearRegression()
+            reg.fit(rdm_ani_other[:,:,t], np.expand_dims(rdm_human, -1))
+            rdm_human_resid = rdm_human - \
+                np.squeeze(reg.predict(rdm_ani_other[:,:,t]))
+            reg.fit(rdm_ani_other[:,:,t], np.expand_dims(rdm_ani_roi[:,t], -1))
+            rdm_ani_roi_resid = rdm_ani_roi[:,t] - \
+                np.squeeze(reg.predict(rdm_ani_other[:,:,t]))
+            # Compute the partial correlation results on the residuals
+            part_corr[t] = pearsonr(rdm_human_resid, rdm_ani_roi_resid)[0]
 
-# Loop across test images
-llm_embeddings = []
-cocoSplit_img = ''
-for img in tqdm(test_img_num):
-
-    # Initialize the COCO api
-    if cocoSplit[img] != cocoSplit_img:
-        cocoSplit_img = cocoSplit[img]
-        annFile = os.path.join(args.coco_dir, 'annotations', 'annotations',
-            'captions_'+cocoSplit[img]+'.json')
-        coco = COCO(annFile)
-
-    # Get the 5 captions instances for each images
-    annIds = coco.getAnnIds(imgIds=[cocoId[img]])
-    annotations = coco.loadAnns(annIds)
-    captions = []
-    for ann in annotations:
-        captions.append(ann['caption'])
-
-    # Get the embeddings of the captions, and average them across caption
-    # instances
-    llm_embeddings.append(np.mean(embedding_model.encode(captions), 0))
-
-# Format the embeddings to numpy array
-llm_embeddings = np.array(llm_embeddings).astype(np.float32)
-
-# Create the RDM
-llm_rdm = 1 - corr_matrix(llm_embeddings.T)
+    return part_corr
 
 
 # =============================================================================
-# Perform searchlight RSA
+# Compute the RSA correlation and partial correlation scores (human fMRI)
 # =============================================================================
-# Empty RSA results array
-rsa = np.zeros(fmri.shape[1], dtype=np.float32)
+if args.human_neural_data_type == 'human_fmri':
 
-# Take the lower triangle of the behavior RDM
-idx_tril = np.tril_indices(len(llm_rdm), -1)
-llm_rdm_tril = llm_rdm[idx_tril]
+    # Create the RSA correlation and partial correlation empty dictionaries
+    n_human_sub = len(human_rdms)
+    human_rois = list(human_rdms[0].keys())
+    n_animal_sub = len(animal_rdms)
+    animal_rois = list(animal_rdms[0].keys())
+    if args.animal_time == 'resolved':
+        n_animal_times = animal_rdms[0][animal_rois[0]].shape[1]
+    rsa_corr = {}
+    rsa_part_corr = {}
+    for roi_hum in human_rois:
+        rsa_corr[roi_hum] = {}
+        rsa_part_corr[roi_hum] = {}
+        for roi_ani in animal_rois:
+            if args.animal_time == 'resolved':
+                rsa_corr[roi_hum][roi_ani] = np.zeros((n_human_sub,
+                    n_animal_sub, n_animal_times))
+                rsa_part_corr[roi_hum][roi_ani] = np.zeros((n_human_sub,
+                    n_animal_sub, n_animal_times))
+            elif args.animal_time == 'averaged':
+                rsa_corr[roi_hum][roi_ani] = np.zeros((n_human_sub,
+                    n_animal_sub))
+                rsa_part_corr[roi_hum][roi_ani] = np.zeros((n_human_sub,
+                    n_animal_sub))
 
-# Access the precomputed geodesic distances
-data_dir = os.path.join(args.berg_dir, 'geodesic_vertex_distances',
-    'geodesic_vertex_distances_'+args.hemisphere+'.h5')
-geodesic_distances = h5py.File(data_dir, 'r')['geodesic_distances']
+    # Loop across human subjects
+    for s_hum, rdms_hum in enumerate(tqdm(human_rdms)):
 
-# Loop across fMRI vertices
-for v in tqdm(range(fmri.shape[1])):
+        # Loop across human ROIs
+        for roi_hum, rdm_hum in rdms_hum.items():
 
-    # Select the neighborhood based on the chosen criterion
-    if args.criterion == 'nearest':
-        # Get k-smallest distances (including the target vertex)
-        neighborhood = np.argsort(geodesic_distances[v])[:args.k]
-    elif args.criterion == 'radius':
-        # Select all vertices whose distance is within the radius
-        mask = geodesic_distances[v] <= args.radius_mm
-        neighborhood = np.where(mask)[0]
+            # Loop across animal subjects
+            for s_ani, rdms_ani in enumerate(animal_rdms):
 
-    # Create the fMRI RDM
-    fmri_rdm = 1 - corr_matrix(fmri[:,neighborhood].T)
+                # Loop across animal ROIs
+                for roi_ani, rdm_ani in rdms_ani.items():
 
-    # Take the lower triangle of the fMRI RDM
-    fmri_rdm_tril = fmri_rdm[idx_tril]
+                    # Compute the RSA correlation score
+                    rsa_corr[roi_hum][roi_ani][s_hum,s_ani] = correlation(
+                        rdm_hum, rdm_ani, args.animal_time)
 
-    # Perform RSA
-    rsa[v] = pearsonr(llm_rdm_tril, fmri_rdm_tril)[0]
+                    # Compute the RSA partial correlation score
+                    rsa_part_corr[roi_hum][roi_ani][s_hum,s_ani] = \
+                        partial_correlation(rdm_hum, rdms_ani, roi_ani,
+                        args.animal_time)
 
 
 # =============================================================================
-# Save the results
+# Compute the RSA correlation and partial correlation scores (human EEG)
+# =============================================================================
+if args.human_neural_data_type == 'human_eeg':
+
+    # Create the RSA correlation and partial correlation empty dictionaries
+    n_human_sub = len(human_rdms)
+    n_human_times = human_rdms[0].shape[1]
+    n_animal_sub = len(animal_rdms)
+    animal_rois = list(animal_rdms[0].keys())
+    if args.animal_time == 'resolved':
+        n_animal_times = animal_rdms[0][animal_rois[0]].shape[1]
+    rsa_corr = {}
+    rsa_part_corr = {}
+    for roi_ani in animal_rois:
+        if args.animal_time == 'resolved':
+            rsa_corr[roi_ani] = np.zeros((n_human_sub, n_human_times,
+                n_animal_sub, n_animal_times))
+            rsa_part_corr[roi_ani] = np.zeros((n_human_sub, n_human_times,
+                n_animal_sub, n_animal_times))
+        elif args.animal_time == 'averaged':
+            rsa_corr[roi_ani] = np.zeros((n_human_sub, n_human_times,
+                n_animal_sub))
+            rsa_part_corr[roi_ani] = np.zeros((n_human_sub, n_human_times,
+                n_animal_sub))
+
+    # Loop across human subjects
+    for s_hum, rdms_hum in enumerate(tqdm(human_rdms)):
+
+        # Loop across human time points
+        for t_hum in range(n_human_times):
+
+            # Loop across animal subjects
+            for s_ani, rdms_ani in enumerate(animal_rdms):
+
+                # Loop across animal ROIs
+                for roi_ani, rdm_ani in rdms_ani.items():
+
+                    # Compute the RSA correlation score
+                    rsa_corr[roi_ani][s_hum,t_hum,s_ani] = correlation(
+                        rdms_hum[:,t_hum], rdm_ani, args.animal_time)
+
+                    # Compute the RSA partial correlation score
+                    rsa_part_corr[roi_ani][s_hum,t_hum,s_ani] = \
+                        partial_correlation(rdms_hum[:,t_hum], rdms_ani,
+                        roi_ani, args.animal_time)
+
+
+# =============================================================================
+# Save the RSA correlation and partial correlation results
 # =============================================================================
 results = {
-    'rsa': rsa,
-    'metadata': metadata
+    'rsa_corr': rsa_corr,
+    'rsa_part_corr': rsa_part_corr,
+    'human_metadata': human_metadata,
+    'animal_metadata': animal_metadata
 }
 
-save_dir = os.path.join(args.berg_dir, 'insilico_capture_of_neural_signatures',
-    'fmri', 'llm_modeling', 'rsa', args.encoding_model)
+save_dir = os.path.join(args.berg_dir, 'cross_species_functional_comparison',
+    'rsa', 'rsa_results', f'images-{args.images}',
+    f'{args.human_neural_data_type}_{args.human_encoding_model}',
+    f'{args.animal_neural_data_type}_{args.animal_encoding_model}')
 os.makedirs(save_dir, exist_ok=True)
 
-file_name = 'rsa_sub-' + format(args.subject, '02') + '_' + args.hemisphere + \
-    '.npy'
+file_name = f'rsa_time-{args.animal_time}.npy'
 
 np.save(os.path.join(save_dir, file_name), results)

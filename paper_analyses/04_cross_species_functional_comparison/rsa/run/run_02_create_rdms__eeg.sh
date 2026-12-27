@@ -7,12 +7,12 @@
 #SBATCH --qos=extended
 
 # Create the parameters combinations
-declare -a subject_all
+declare -a human_eeg_subject_all
 declare -a images_all
 index=0
 for s in '1' '2' '3' '4' '5' '6' '7' '8' '9' '10' ; do
     for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
-        subject_all[$index]=$s
+        human_eeg_subject_all[$index]=$s
         images_all[$index]=$i
         ((index=index+1))
     done
@@ -20,9 +20,9 @@ done
 
 # Extract the parameters
 echo SLURM_ARRAY_JOB_ID: $SLURM_ARRAY_TASK_ID
-subject=${subject_all[$SLURM_ARRAY_TASK_ID]}
+human_eeg_subject=${human_eeg_subject_all[$SLURM_ARRAY_TASK_ID]}
 images=${images_all[$SLURM_ARRAY_TASK_ID]}
-echo subject: $subject
+echo human_eeg_subject: $human_eeg_subject
 echo images: $images
 
 # Activate the Anaconda environment
@@ -33,4 +33,4 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 02_create_rdms.py --neural_data_type 'human_eeg' --encoding_model 'eeg-things_eeg_2-dinov2l' --subject $subject --images $images
+python 02_create_rdms.py --neural_data_type 'human_eeg' --encoding_model 'eeg-things_eeg_2-dinov2l' --human_eeg_subject $human_eeg_subject --images $images

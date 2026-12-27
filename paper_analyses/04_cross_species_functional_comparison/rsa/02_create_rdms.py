@@ -100,10 +100,10 @@ from sklearn.svm import SVC
 from scipy.stats import zscore
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--neural_data_type', type=str, default='mice_2pc')
-parser.add_argument('--encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
+parser.add_argument('--neural_data_type', type=str, default='human_fmri')
+parser.add_argument('--encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
 parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
-parser.add_argument('--human_fmri_prediction_accuracy_threshold', default=0.2, type=float)
+parser.add_argument('--human_fmri_prediction_accuracy_threshold', default=0.5, type=float)
 parser.add_argument('--human_eeg_subject', type=int, default=1)
 parser.add_argument('--human_eeg_channels', default='O,P', type=lambda s: s.split(','))
 parser.add_argument('--macaque_subjects', type=list, default=['N', 'F'])
@@ -254,7 +254,7 @@ if args.neural_data_type == 'human_fmri':
             'cross_species_functional_comparison', 'rsa', 'rdms',
             f'images-{args.images}', args.neural_data_type, args.encoding_model)
         os.makedirs(save_dir, exist_ok=True)
-        file_name = f'fmri_rdms_sub-{sub:02d}.npy'
+        file_name = f'human_fmri_rdms_sub-{sub:02d}.npy'
         np.save(os.path.join(save_dir, file_name), data)
         del data, rdms, insilico_resp
 
@@ -331,7 +331,7 @@ if args.neural_data_type == 'human_eeg':
         'cross_species_functional_comparison', 'rsa', 'rdms',
         f'images-{args.images}', args.neural_data_type, args.encoding_model)
     os.makedirs(save_dir, exist_ok=True)
-    file_name = f'eeg_rdms_sub-{args.human_eeg_subject:02d}.npy'
+    file_name = f'human_eeg_rdms_sub-{args.human_eeg_subject:02d}.npy'
     np.save(os.path.join(save_dir, file_name), data)
 
 
@@ -401,11 +401,6 @@ if args.neural_data_type == 'macaque_utah_array':
             for roi, (start, end) in time_windows.items():
                 idx_time = (times >= start) & (times <= end)
                 roi_resp[roi] = np.mean(roi_resp[roi][:,:,idx_time], 2)
-
-        # Z-score the responses of each electrode (and time point) across
-        # images
-        for key, val in roi_resp.items():
-            roi_resp[key] = zscore(val, 0)
 
         # Create the RDMs
         rdms = {}
