@@ -78,8 +78,8 @@ parser.add_argument('--human_encoding_model', type=str, default='fmri-nsd_fsaver
 parser.add_argument('--macaque_encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
 parser.add_argument('--mice_encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
 parser.add_argument('--animal_time', type=str, default='averaged')
-parser.add_argument('--shared_limits', type=int, default=1)
-parser.add_argument('--macaque_time_step', type=int, default=1)
+parser.add_argument('--shared_limits', type=int, default=0)
+parser.add_argument('--macaque_time_step', type=int, default=10)
 parser.add_argument('--images', type=str, default='tvsd')
 parser.add_argument('--berg_dir', type=str, default='/scratch/giffordale95/projects/brain-encoding-response-generator')
 parser.add_argument('--nsd_dir', type=str, default='/scratch/ccn_datasets/natural-scenes-dataset')
@@ -308,15 +308,15 @@ if args.human_neural_data_type == 'human_fmri':
                     file_name = f'{score_type}_{animal}_roi-{roi_animal}'
                     if args.animal_time == 'averaged':
                         file_dir = save_dir
-                        file_name += '_time-averaged.svg'
+                        file_name += '_time-averaged.png'
                     elif args.animal_time == 'resolved':
                         time = int(np.round(animal_times[animal][t]))
                         ax.set_title(f'{time} ms', fontsize=80)
                         file_dir = os.path.join(save_dir, file_name)
-                        file_name += f'_time-{t:03d}_{time}ms.svg'
+                        file_name += f'_time-{t:03d}_{time}ms.png'
                     os.makedirs(file_dir, exist_ok=True)
                     fig.savefig(os.path.join(file_dir, file_name),
-                        bbox_inches='tight', transparent=True, format='svg')
+                        bbox_inches='tight', transparent=True, format='png')
                     plt.close(fig)
 
 

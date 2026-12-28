@@ -118,7 +118,7 @@ parser.add_argument('--mice_scan_sessions', type=list, default=['session-4_scan-
 parser.add_argument('--animal_time', type=str, default='resolved')
 parser.add_argument('--upper_prediction_accuracy_threshold', type=float, default=0.5)
 parser.add_argument('--lower_prediction_accuracy_threshold', type=float, default=0.2)
-parser.add_argument('--min_units', type=int, default=50) # !!! 25, 50
+parser.add_argument('--min_units', type=int, default=50)
 parser.add_argument('--images', type=str, default='tvsd')
 parser.add_argument('--berg_dir', type=str, default='/scratch/giffordale95/projects/brain-encoding-response-generator')
 parser.add_argument('--nsd_dir', type=str, default='/scratch/ccn_datasets/natural-scenes-dataset')
@@ -524,9 +524,9 @@ if args.neural_data_type == 'mice_2pc':
 
             # Prediction accuracy thresholding. Keep neurons with
             # above-threshold prediction accuracy scores (at least N neurons
-            # per ROI; if no neurons with above-threshold prediction accuracy
-            # scores are available, pick the at most N best predicted neurons
-            # with prediction accuracy scores above a lower prediction accuracy
+            # per ROI; if fewer than N neurons have above-threshold prediction
+            # accuracy scores, pick the at most N best predicted neurons with
+            # prediction accuracy scores above a lower prediction accuracy
             # threshold).
             idx_acc = roi_acc[roi][idx_sig] >= \
                 args.upper_prediction_accuracy_threshold

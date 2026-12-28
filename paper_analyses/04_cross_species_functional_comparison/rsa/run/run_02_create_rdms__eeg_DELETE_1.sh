@@ -1,18 +1,18 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa__fmri-macaque
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-02_create_rdms__eeg_DELETE_1
 #SBATCH --mail-type=end
-#SBATCH --mem=5000
-#SBATCH --time=00:20:00
+#SBATCH --mem=2000
+#SBATCH --time=20:00:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
-declare -a animal_time_all
+declare -a human_eeg_subject_all
 declare -a images_all
 index=0
-for t in 'resolved' 'averaged' ; do
+for s in '1' '2' '3' '4' '5' '6' '7' '8' '9' '10' ; do
     for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
-        animal_time_all[$index]=$t
+        human_eeg_subject_all[$index]=$s
         images_all[$index]=$i
         ((index=index+1))
     done
@@ -20,9 +20,9 @@ done
 
 # Extract the parameters
 echo SLURM_ARRAY_JOB_ID: $SLURM_ARRAY_TASK_ID
-animal_time=${animal_time_all[$SLURM_ARRAY_TASK_ID]}
+human_eeg_subject=${human_eeg_subject_all[$SLURM_ARRAY_TASK_ID]}
 images=${images_all[$SLURM_ARRAY_TASK_ID]}
-echo animal_time: $animal_time
+echo human_eeg_subject: $human_eeg_subject
 echo images: $images
 
 # Activate the Anaconda environment
@@ -33,10 +33,4 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 03_rsa.py \
-    --human_neural_data_type 'human_fmri' \
-    --human_encoding_model 'fmri-nsd_fsaverage-huze' \
-    --animal_neural_data_type 'macaque_utah_array' \
-    --animal_encoding_model 'utah_array-tvsd-vit_b_32' \
-    --animal_time $animal_time \
-    --images $images
+python 02_create_rdms.py --neural_data_type 'human_eeg' --encoding_model 'eeg-things_eeg_2-dinov2l' --human_eeg_subject $human_eeg_subject --images $images

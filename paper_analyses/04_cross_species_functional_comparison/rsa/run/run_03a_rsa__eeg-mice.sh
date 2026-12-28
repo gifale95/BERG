@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa__eeg-mice
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03a_rsa__eeg-mice
 #SBATCH --mail-type=end
 #SBATCH --mem=5000
 #SBATCH --time=00:20:00
@@ -33,7 +33,7 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 03_rsa.py \
+python 03a_rsa.py \
     --human_neural_data_type 'human_eeg' \
     --human_encoding_model 'eeg-things_eeg_2-dinov2l' \
     --animal_neural_data_type 'mice_2pc' \
