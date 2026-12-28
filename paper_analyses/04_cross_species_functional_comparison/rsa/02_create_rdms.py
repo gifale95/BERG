@@ -1,11 +1,11 @@
 """Create the representational similarity matrices (RDMs) later used for RSA.
 To reduce data storage and memory usage, only the lower triangle of the RDMs is
-saved.
+saved. The RDMs of ROIs with less than 10 selected units consist of NaNs.
 
 For human fMRI, one correlation-based RDM is built for each of the 8 subjects
 and for each of the 180 HCP ROIS, using vertices with above-threshold
-prediction accuracy scores (at least N vertices per ROI; if no vertices with
-above-threshold prediction accuracy scores are available, pick the at most N
+prediction accuracy scores (at least N vertices per ROI; if fewer than N
+vertices have above-threshold prediction accuracy scores, pick the at most N
 best predicted vertices with prediction accuracy scores above a lower
 prediction accuracy threshold).
 
@@ -15,20 +15,20 @@ channels.
 
 For macaque utah array, one correlation-based RDM is built for each of the 2
 macaques and for each ROI, using electrodes with above-threshold prediction
-accuracy scores (at least N electrodes per ROI; if no electrodes with
-above-threshold prediction_accuracy scores are available, pick the at most N
-best predicted electrodes with prediction accuracy scores above a lower
-prediction accuracy threshold). The RDMs are created using either time-resolved
-in silico macaque utah array responses, or using responses averaged across time
-windows centered on the peak response of each ROI (these time windows are
-provided in the TVSD paper). 
+accuracy scores (at least N electrodes per ROI; if fewer than N electrodes have
+above-threshold prediction accuracy scores, pick the at most N best predicted
+electrodes with prediction accuracy scores above a lower prediction accuracy
+threshold). The RDMs are created using either time-resolved in silico macaque
+utah array responses, or using responses averaged across time windows centered
+on the peak response of each ROI (these time windows are provided in the TVSD
+paper). 
 
 For mice 2PC, one correlation-based RDM is built for each ROI and for each scan
 session model, using neurons with with above-threshold variance (to exclude
 neurons with peripheral receptive fields which do not respond to
 centrally-presented images) above-threshold prediction accuracy scores (at
-least N neurons per ROI; if no neurons with above-threshold prediction
-accuracy scores are available, pick the at most N best predicted neurons with
+least N neurons per ROI; if fewer than N neurons have above-threshold
+prediction accuracy scores, pick the at most N best predicted neurons with
 prediction accuracy scores above a lower prediction accuracy threshold). The
 RDMs are created using either time-resolved in silico mice 2CP responses, or
 using responses averaged from 67 ms after image onset until the end of the
@@ -117,8 +117,8 @@ parser.add_argument('--mice_scan_sessions', type=list, default=['session-4_scan-
     'session-9_scan-3', 'session-9_scan-4', 'session-9_scan-6'])
 parser.add_argument('--animal_time', type=str, default='resolved')
 parser.add_argument('--upper_prediction_accuracy_threshold', type=float, default=0.5)
-parser.add_argument('--lower_prediction_accuracy_threshold', type=float, default=0.5)
-parser.add_argument('--min_units', type=int, default=25)
+parser.add_argument('--lower_prediction_accuracy_threshold', type=float, default=0.2)
+parser.add_argument('--min_units', type=int, default=50) # !!! 25, 50
 parser.add_argument('--images', type=str, default='tvsd')
 parser.add_argument('--berg_dir', type=str, default='/scratch/giffordale95/projects/brain-encoding-response-generator')
 parser.add_argument('--nsd_dir', type=str, default='/scratch/ccn_datasets/natural-scenes-dataset')
@@ -179,8 +179,8 @@ def corr_matrix_3d(X):
 # =============================================================================
 # For human fMRI, one correlation-based RDM is built for each of the 8 subjects
 # and for each of the 180 HCP ROIS, using vertices with above-threshold
-# prediction accuracy scores (at least N vertices per ROI; if no vertices with
-# above-threshold prediction_accuracy scores are available, pick the at most N
+# prediction accuracy scores (at least N vertices per ROI; if fewer than N
+# vertices have above-threshold prediction accuracy scores, pick the at most N
 # best predicted vertices with prediction accuracy scores above a lower
 # prediction accuracy threshold).
 
@@ -239,22 +239,21 @@ if args.neural_data_type == 'human_fmri':
 
             # Prediction accuracy thresholding. Keep vertices with
             # above-threshold prediction accuracy scores (at least N vertices
-            # per ROI; if no vertices with above-threshold prediction accuracy
-            # scores are available, pick the at most N best predicted vertices
+            # per ROI; if fewer than N vertices have above-threshold prediction
+            # accuracy scores, pick the at most N best predicted vertices
             # with prediction accuracy scores above a lower prediction accuracy
             # threshold.
             idx_acc = roi_acc >= args.upper_prediction_accuracy_threshold
             if np.sum(idx_acc) < args.min_units:
                 idx_1 = roi_acc >= args.lower_prediction_accuracy_threshold
                 idx_2 = np.zeros(roi_acc.shape, dtype=bool)
-                idx = np.argpartition(roi_acc,
-                    -args.min_units)[-args.min_units:]
+                idx = np.argsort(roi_acc)[-args.min_units:]
                 idx_2[idx] = True
                 idx_acc = np.logical_and(idx_1, idx_2)
             roi_resp = roi_resp[:,idx_acc]
 
             # Compute the RDMs, and store their lower triangle
-            if roi_resp.shape[1] < 2: # At least two vertices are needed to compute the correlation matrix
+            if roi_resp.shape[1] < 10: # At least 10 vertices are needed to compute the correlation matrix
                 rdm = np.nan * np.ones(int(len(insilico_resp['fmri_lh']) *
                     (len(insilico_resp['fmri_lh']) - 1) / 2))
             else:
@@ -357,13 +356,13 @@ if args.neural_data_type == 'human_eeg':
 # =============================================================================
 # For macaque utah array, one correlation-based RDM is built for each of the 2
 # macaques and for each ROI, using electrodes with above-threshold prediction
-# accuracy scores (at least N electrodes per ROI; if no electrodes with
-# above-threshold prediction accuracy scores are available, pick the at most N
-# best predicted electrodes with prediction accuracy scores above a lower
-# prediction accuracy threshold). The RDMs are created using either
-# time-resolved in silico macaque utah array responses, or using responses
-# averaged across time windows centered on the peak response of each ROI (these
-# time windows are provided in the TVSD paper).
+# accuracy scores (at least N electrodes per ROI; if fewer than N electrodes
+# have above-threshold prediction accuracy scores, pick the at most N best
+# predicted electrodes with prediction accuracy scores above a lower prediction
+# accuracy threshold). The RDMs are created using either time-resolved in
+# silico macaque utah array responses, or using responses averaged across time
+# windows centered on the peak response of each ROI (these time windows are
+# provided in the TVSD paper).
 
 if args.neural_data_type == 'macaque_utah_array':
 
@@ -402,10 +401,10 @@ if args.neural_data_type == 'macaque_utah_array':
         # using its prediction accuracy score across a time window centered on
         # the peak response of the ROI that the electrode belongs to). Keep
         # electrodes with above-threshold prediction accuracy scores (at least
-        # N electrodes per ROI; if no electrodes with above-threshold
-        # prediction accuracy scores are available, pick the at most N best
-        # predicted electrodes with prediction accuracy scores above a lower
-        # prediction accuracy threshold.
+        # N electrodes per ROI; if fewer than N electrodes have above-threshold
+        # prediction accuracy scores, pick the at most N best predicted
+        # electrodes with prediction accuracy scores above a lower prediction
+        # accuracy threshold.
         time_windows = { # in milliseconds
             'V1': (25, 125),
             'V4': (50, 150),
@@ -420,7 +419,7 @@ if args.neural_data_type == 'macaque_utah_array':
             if np.sum(idx_acc) < args.min_units:
                 idx_1 = val >= args.lower_prediction_accuracy_threshold
                 idx_2 = np.zeros(val.shape, dtype=bool)
-                idx = np.argpartition(val, -args.min_units)[-args.min_units:]
+                idx = np.argsort(val)[-args.min_units:]
                 idx_2[idx] = True
                 idx_acc = np.logical_and(idx_1, idx_2)
             roi_resp[key] = roi_resp[key][:,idx_acc]
@@ -437,7 +436,7 @@ if args.neural_data_type == 'macaque_utah_array':
         rdms = {}
         if args.animal_time == 'resolved':
             for roi in rois.keys():
-                if roi_resp[roi].shape[1] < 2: # At least two electrodes are needed to compute the correlation matrix
+                if roi_resp[roi].shape[1] < 10: # At least 10 electrodes are needed to compute the correlation matrix
                     rdm = np.nan * np.ones((int(len(roi_resp[roi]) *
                         (len(roi_resp[roi]) - 1) / 2), len(times)))
                 else:
@@ -446,7 +445,7 @@ if args.neural_data_type == 'macaque_utah_array':
                 del rdm
         elif args.animal_time == 'averaged':
             for roi in rois.keys():
-                if roi_resp[roi].shape[1] < 2: # At least two electrodes are needed to compute the correlation matrix
+                if roi_resp[roi].shape[1] < 10: # At least 10 electrodes are needed to compute the correlation matrix
                     rdm = np.nan * np.ones(int(len(roi_resp[roi]) *
                         (len(roi_resp[roi]) - 1) / 2))
                 else:
@@ -476,12 +475,12 @@ if args.neural_data_type == 'macaque_utah_array':
 # scan session model, using neurons with with above-threshold variance (to
 # exclude neurons with peripheral receptive fields which do not respond to
 # centrally-presented images) above-threshold prediction accuracy scores (at
-# least N neurons per ROI; if no neurons with above-threshold
-# prediction accuracy scores are available, pick the at most N best predicted
-# neurons with prediction accuracy scores above a lower prediction accuracy
-# threshold). The RDMs are created using either time-resolved in silico mice
-# 2CP responses, or using responses averaged from 67 ms after image onset until
-# the end of the response.
+# least N neurons per ROI; if fewer than N neurons have above-threshold
+# prediction accuracy scores, pick the at most N best predicted neurons with
+# prediction accuracy scores above a lower prediction accuracy threshold). The
+# RDMs are created using either time-resolved in silico mice 2CP responses, or
+# using responses averaged from 67 ms after image onset until the end of the
+# response.
 
 if args.neural_data_type == 'mice_2pc':
 
@@ -535,8 +534,7 @@ if args.neural_data_type == 'mice_2pc':
                 idx_1 = roi_acc[roi][idx_sig] >= \
                     args.lower_prediction_accuracy_threshold
                 idx_2 = np.zeros(roi_acc[roi][idx_sig].shape, dtype=bool)
-                idx = np.argpartition(roi_acc[roi][idx_sig],
-                    -args.min_units)[-args.min_units:]
+                idx = np.argsort(roi_acc[roi][idx_sig])[-args.min_units:]
                 idx_2[idx] = True
                 idx_acc = np.logical_and(idx_1, idx_2)
             roi_resp[roi] = roi_resp[roi][:,:,idx_acc]
@@ -566,7 +564,7 @@ if args.neural_data_type == 'mice_2pc':
         rdms = {}
         if args.animal_time == 'resolved':
             for roi in roi_masks.keys():
-                if roi_resp[roi].shape[-1] < 2: # At least two electrodes are needed to compute the correlation matrix
+                if roi_resp[roi].shape[-1] < 10: # At least 10 neurons are needed to compute the correlation matrix
                     rdm = np.nan * np.ones((int(len(roi_resp[roi]) *
                         (len(roi_resp[roi]) - 1) / 2), roi_resp[roi].shape[1]))
                 else:
@@ -576,7 +574,7 @@ if args.neural_data_type == 'mice_2pc':
                 del rdm
         elif args.animal_time == 'averaged':
             for roi in roi_masks.keys():
-                if roi_resp[roi].shape[-1] < 2: # At least two electrodes are needed to compute the correlation matrix
+                if roi_resp[roi].shape[-1] < 10: # At least 10 neurons are needed to compute the correlation matrix
                     rdm = np.nan * np.ones((int(len(roi_resp[roi]) *
                         (len(roi_resp[roi]) - 1) / 2)))
                 else:
