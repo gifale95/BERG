@@ -2,8 +2,8 @@
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
 #SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa__eeg-macaque
 #SBATCH --mail-type=end
-#SBATCH --mem=2000
-#SBATCH --time=20:00:00
+#SBATCH --mem=5000
+#SBATCH --time=00:20:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
@@ -35,7 +35,7 @@ cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/pap
 # Run the job
 python 03_rsa.py \
     --human_neural_data_type 'human_eeg' \
-    --human_encoding_model 'eeg-things_eeg_2-vit_b_32' \
+    --human_encoding_model 'eeg-things_eeg_2-dinov2l' \
     --animal_neural_data_type 'macaque_utah_array' \
     --animal_encoding_model 'utah_array-tvsd-vit_b_32' \
     --animal_time $animal_time \

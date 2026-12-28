@@ -2,8 +2,8 @@
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
 #SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa__fmri-mice
 #SBATCH --mail-type=end
-#SBATCH --mem=2000
-#SBATCH --time=20:00:00
+#SBATCH --mem=5000
+#SBATCH --time=00:20:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations

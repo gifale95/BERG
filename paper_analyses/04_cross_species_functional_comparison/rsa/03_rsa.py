@@ -38,6 +38,18 @@ macaque_subjects : list
     List of subject identifiers for the macaque encoding models. Since the used
     encoding models are trained on TVSD data, valid subject identifiers are
     integers 'N' and 'F'.
+mice_scan_sessions : list
+    List of session and scan recording. Because two-photon imaging does not
+    provide stable neuron identities across recording sessions, each session
+    and scan is associated with a distinct encoding model readout layer.
+    Different sessions therefore have different numbers of neurons and
+    independent readout weights, even when recorded from the same animal.
+    Available session and scan configurations are:
+    'session-4_scan-7', 'session-5_scan-6', 'session-5_scan-7',
+    'session-6_scan-2', 'session-6_scan-4', 'session-6_scan-6',
+    'session-6_scan-7', 'session-7_scan-3', 'session-7_scan-5',
+    'session-8_scan-5', 'session-9_scan-3', 'session-9_scan-4',
+    'session-9_scan-6'.
 animal_time : str
     If 'resolved', use the resolved macaque and mice neural response time
     courses. If 'averaged', use time-averaged responses.
@@ -58,11 +70,16 @@ from tqdm import tqdm
 parser = argparse.ArgumentParser()
 parser.add_argument('--human_neural_data_type', type=str, default='human_fmri')
 parser.add_argument('--human_encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
-parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=int, nargs='+')
-parser.add_argument('--human_eeg_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], type=int, nargs='+')
+parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
+parser.add_argument('--human_eeg_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], type=list)
 parser.add_argument('--animal_neural_data_type', type=str, default='macaque_utah_array')
 parser.add_argument('--animal_encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
-parser.add_argument('--macaque_subjects', default=['N', 'F'], type=str, nargs='+')
+parser.add_argument('--macaque_subjects', default=['N', 'F'], type=list)
+parser.add_argument('--mice_scan_sessions', type=list, default=['session-4_scan-7',
+    'session-5_scan-6', 'session-5_scan-7', 'session-6_scan-2',
+    'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
+    'session-7_scan-3', 'session-7_scan-5', 'session-8_scan-5',
+    'session-9_scan-3', 'session-9_scan-4', 'session-9_scan-6'])
 parser.add_argument('--animal_time', type=str, default='resolved')
 parser.add_argument('--images', default='tvsd', type=str)
 parser.add_argument('--berg_dir', default='/scratch/giffordale95/projects/brain-encoding-response-generator', type=str)
@@ -110,11 +127,13 @@ if args.animal_neural_data_type == 'macaque_utah_array':
         animal_metadata.append(data['metadata'])
         del data
 elif args.animal_neural_data_type == 'mice_2pc':
-    file_name = f'mice_2pc_rdms_time-{args.animal_time}.npy'
-    data = np.load(os.path.join(data_dir, file_name), allow_pickle=True).item()
-    animal_rdms.append(data['rdms'])
-    animal_metadata.append(data['metadata'])
-    del data
+    for ses in args.mice_scan_sessions:
+        file_name = f'mice_2pc_rdms_{ses}_time-{args.animal_time}.npy'
+        data = np.load(os.path.join(data_dir, file_name),
+            allow_pickle=True).item()
+        animal_rdms.append(data['rdms'])
+        animal_metadata.append(data['metadata'])
+        del data
 
 
 # =============================================================================
@@ -243,7 +262,7 @@ if args.human_neural_data_type == 'human_fmri':
                 rsa_part_corr[roi_hum][roi_ani] = np.zeros((n_human_sub,
                     n_animal_sub))
 
-    # Loop across animal subjects
+    # Loop across animal subjects (or scan sessions for mice)
     for s_ani, rdms_ani in enumerate(tqdm(animal_rdms)):
         rdms_ani = {roi: standardize_rdms(rdm) for roi, rdm in rdms_ani.items()}
 
@@ -289,7 +308,7 @@ if args.human_neural_data_type == 'human_eeg':
             rsa_part_corr[roi_ani] = np.zeros((n_human_sub, n_human_times,
                 n_animal_sub))
 
-    # Loop across animal subjects
+    # Loop across animal subjects (or scan sessions for mice)
     for s_ani, rdms_ani in enumerate(tqdm(animal_rdms)):
         rdms_ani = {roi: standardize_rdms(rdm) for roi, rdm in rdms_ani.items()}
 
