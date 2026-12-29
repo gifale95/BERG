@@ -71,6 +71,9 @@ images : str
     If 'tvsd', use the 100 testing images from TVSD.
     If 'things_eeg_2', use the 200 testing images from THINGS EEG2.
     If 'nsd', use the 515 testing images from NSD.
+n_iter : int
+    Amount of iterations for creating the EEG confidence intervals bootstrapped
+    distribution.
 berg_dir : str
     Directory of the BERG.
 nsd_dir : str
@@ -112,6 +115,7 @@ parser.add_argument('--animal_time', type=str, default='averaged')
 parser.add_argument('--shared_limits', type=int, default=0)
 parser.add_argument('--macaque_time_step', type=int, default=10)
 parser.add_argument('--images', type=str, default='tvsd')
+parser.add_argument('--eeg_n_iter', type=int, default=1000)
 parser.add_argument('--berg_dir', type=str, default='/scratch/giffordale95/projects/brain-encoding-response-generator')
 parser.add_argument('--nsd_dir', type=str, default='/scratch/ccn_datasets/natural-scenes-dataset')
 args, unknown = parser.parse_known_args()
