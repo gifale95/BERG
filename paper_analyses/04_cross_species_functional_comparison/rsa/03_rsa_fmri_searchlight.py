@@ -22,7 +22,7 @@ criterion : str
 radius_mm : float
     Geodesic radius in millimeters (default = 10 mm), if criterion is 'radius'.
 k : int
-    Number of nearest geodesic neighbors (default = 10), if criterion is
+    Number of nearest geodesic neighbors (default = 100), if criterion is
     'nearest'.
 macaque_encoding_model : str
     The name of BERG's encoding model used for generating the in silico macaque
@@ -60,7 +60,7 @@ import os
 import numpy as np
 from tqdm import tqdm
 import h5py
-from scipy.stats import pearsonr
+from scipy.stats import zscore
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--fmri_encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
@@ -172,6 +172,12 @@ geodesic_distances = h5py.File(data_dir, 'r')['geodesic_distances']
 # Lower triangle RDM indices
 idx_tril = np.tril_indices(len(fmri), -1)
 
+# Z-score the animal RDMs, so that Pearson's r with a z-scored fMRI RDM is the
+# mean of their product. RDMs with NaN values result in NaN scores
+rdms_animal_z = zscore(np.array(list(rdms_animal.values()), dtype=np.float32),
+    axis=1)
+# Shape: (n_animal_rdms, n_image_pairs)
+
 # Loop across fMRI vertices
 for v in tqdm(range(fmri.shape[1])):
 
@@ -187,9 +193,11 @@ for v in tqdm(range(fmri.shape[1])):
     # Create the fMRI RDM
     fmri_rdm = 1 - corr_matrix(fmri[:,neighborhood].T)
 
-    # Perform RSA with animal RDMs
-    for key, val in rdms_animal.items():
-        rsa[key][v] = pearsonr(val, fmri_rdm[idx_tril])[0]
+    # Perform RSA with all animal RDMs at once
+    fmri_rdm_z = zscore(fmri_rdm[idx_tril].astype(np.float32))
+    scores = rdms_animal_z @ fmri_rdm_z / len(fmri_rdm_z)
+    for key, score in zip(rdms_animal.keys(), scores):
+        rsa[key][v] = score
 
 
 # =============================================================================

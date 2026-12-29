@@ -11,7 +11,7 @@ declare -a animal_time_all
 declare -a images_all
 index=0
 for t in 'resolved' 'averaged' ; do
-    for i in 'tvsd' 'things_eeg_2' ; do
+    for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
         animal_time_all[$index]=$t
         images_all[$index]=$i
         ((index=index+1))

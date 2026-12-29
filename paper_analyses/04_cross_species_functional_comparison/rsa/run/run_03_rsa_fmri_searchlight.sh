@@ -2,19 +2,19 @@
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
 #SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa_fmri_searchlight
 #SBATCH --mail-type=end
-#SBATCH --mem=1000
-#SBATCH --time=02:00:00
+#SBATCH --mem=3000
+#SBATCH --time=03:00:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
-declare -a subject_all
+declare -a fmri_subject_all
 declare -a hemisphere_all
 declare -a images_all
 index=0
 for s in `seq 1 8` ; do
     for h in 'lh' 'rh' ; do
-        for i in 'tvsd' ; do
-            subject_all[$index]=$s
+        for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
+            fmri_subject_all[$index]=$s
             hemisphere_all[$index]=$h
             images_all[$index]=$i
             ((index=index+1))
@@ -24,10 +24,10 @@ done
 
 # Extract the parameters
 echo SLURM_ARRAY_JOB_ID: $SLURM_ARRAY_TASK_ID
-subject=${subject_all[$SLURM_ARRAY_TASK_ID]}
+fmri_subject=${fmri_subject_all[$SLURM_ARRAY_TASK_ID]}
 hemisphere=${hemisphere_all[$SLURM_ARRAY_TASK_ID]}
 images=${images_all[$SLURM_ARRAY_TASK_ID]}
-echo subject: $subject
+echo fmri_subject: $fmri_subject
 echo hemisphere: $hemisphere
 echo images: $images
 
@@ -39,4 +39,4 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 03_rsa_fmri_searchlight.py --subject $subject --hemisphere $hemisphere --images $images
+python 03_rsa_fmri_searchlight.py --fmri_subject $fmri_subject --hemisphere $hemisphere --images $images

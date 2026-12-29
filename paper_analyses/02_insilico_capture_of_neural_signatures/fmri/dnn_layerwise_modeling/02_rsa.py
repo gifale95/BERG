@@ -19,7 +19,7 @@ criterion : str
 radius_mm : float
     Geodesic radius in millimeters (default = 10 mm), if criterion is 'radius'.
 k : int
-    Number of nearest geodesic neighbors (default = 10), if criterion is
+    Number of nearest geodesic neighbors (default = 100), if criterion is
     'nearest'.
 model : str
     Name of deep neural network model used to extract the image features.

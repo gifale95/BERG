@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-02_create_rdms__eeg_DELETE_1
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-02_create_rdms__eeg_nsd
 #SBATCH --mail-type=end
 #SBATCH --mem=2000
-#SBATCH --time=20:00:00
+#SBATCH --time=30:00:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
@@ -11,7 +11,7 @@ declare -a human_eeg_subject_all
 declare -a images_all
 index=0
 for s in '1' '2' '3' '4' '5' '6' '7' '8' '9' '10' ; do
-    for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
+    for i in 'nsd' ; do
         human_eeg_subject_all[$index]=$s
         images_all[$index]=$i
         ((index=index+1))

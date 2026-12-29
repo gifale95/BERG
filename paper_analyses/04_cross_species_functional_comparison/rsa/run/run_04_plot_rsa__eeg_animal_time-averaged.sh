@@ -9,7 +9,7 @@
 # Create the parameters combinations
 declare -a images_all
 index=0
-for i in 'tvsd' 'things_eeg_2' ; do
+for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
     images_all[$index]=$i
     ((index=index+1))
 done

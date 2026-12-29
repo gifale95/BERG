@@ -5,16 +5,18 @@ For human fMRI, the RSA correlation and partial correlation scores are plotted
 on flat cortical surfaces, separately for each animal ROI (and for each animal
 time point, if using time-resolved animal data). Each of the 180 HCP ROIs is
 outlined and labeled, and colored based on its score. The ROIs with NaN scores
-are left transparent.
+are left transparent. If using time-averaged animal data, the searchlight RSA
+correlation scores are also plotted, with the vertices below the NCSNR
+threshold left transparent.
 
 For human EEG, the RSA correlation and partial correlation scores are plotted
 as time courses if using time-averaged animal data (one plot for each animal
 species, with one curve for each animal ROI, and with bootstrapped 95%
-confidence intervals across EEG subjects), or as heatmaps if using time-resolved
-animal data (one plot for each animal ROI).
+confidence intervals across EEG subjects), or as heatmaps if using
+time-resolved animal data (one plot for each animal ROI).
 
-All scores are averaged across human subjects, and across macaques or mouse scan
-sessions, ignoring the NaN scores.
+All scores are averaged across human subjects, and across macaques or mouse
+scan sessions, ignoring the NaN scores.
 
 The colorbar and y-axis limits are the same across all animal ROIs and time
 points, and optionally also across the two animal species. The correlation and
@@ -84,6 +86,7 @@ nsd_dir : str
 """
 
 import argparse
+import gc
 import os
 import numpy as np
 import pandas as pd
@@ -156,7 +159,10 @@ animals = {
 
 rsa = {}
 rsa_eeg_subjects = {}
-animal_rois = {}
+animal_rois = {
+    'macaque_utah_array': ['V1', 'V4', 'IT'],
+    'mouse_2pc': ['V1', 'LM', 'AL', 'RL']
+}
 animal_times = {}
 for animal, animal_model in animals.items():
 
@@ -174,14 +180,12 @@ for animal, animal_model in animals.items():
         scores = results[score_type]
         if args.human_neural_data_type == 'human_fmri':
             human_rois = list(scores.keys())
-            animal_rois[animal] = list(scores[human_rois[0]].keys())
             for roi in animal_rois[animal]:
                 rsa[score_type,animal,roi] = np.array(
                     [np.nanmean(scores[roi_human][roi], (0, 1))
                     for roi_human in human_rois])
                 # Shape: (n_human_rois,) or (n_human_rois, n_animal_times)
         elif args.human_neural_data_type == 'human_eeg':
-            animal_rois[animal] = list(scores.keys())
             for roi in animal_rois[animal]:
                 rsa[score_type,animal,roi] = np.nanmean(scores[roi], (0, 2))
                 # Shape: (n_human_times,) or (n_human_times, n_animal_times)
@@ -234,7 +238,7 @@ if args.human_neural_data_type == 'human_eeg' and \
 # =============================================================================
 # Load the searchlight RSA results, and average them across subjects
 # =============================================================================
-if args.human_neural_data_type == 'human_fmri':
+if args.human_neural_data_type == 'human_fmri' and args.animal_time == 'averaged':
 
     # Empty searchlight RSA results dictionaries
     macaque_rois = ['V1', 'V4', 'IT']
@@ -291,8 +295,8 @@ if args.human_neural_data_type == 'human_fmri':
 
     # NCSNR vertex thresholding
     for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
-        lh_idx = fmri_metadata[s]['fmri']['lh_ncsnr'] >= args.ncsnr_threshold
-        rh_idx = fmri_metadata[s]['fmri']['rh_ncsnr'] >= args.ncsnr_threshold
+        lh_idx = fmri_metadata[s]['fmri']['lh_ncsnr'] >= args.fmri_ncsnr_threshold
+        rh_idx = fmri_metadata[s]['fmri']['rh_ncsnr'] >= args.fmri_ncsnr_threshold
         for key in lh_rsa_searchlight.keys():
             lh_rsa_searchlight[key][s][~lh_idx] = np.nan
             rh_rsa_searchlight[key][s][~rh_idx] = np.nan
@@ -392,6 +396,8 @@ if args.human_neural_data_type == 'human_fmri':
                 size = 2 * np.max(dist) * .72 / np.hypot(.6 * len(roi), 1)
                 roi_names.append((roi, x[col], y[row], np.clip(size, 7, 40)))
     plt.close(fig)
+    # Free the memory of the figure, which otherwise adds up
+    gc.collect()
 
     # Loop across score types, animals and animal ROIs
     for score_type, score_label in score_types.items():
@@ -466,15 +472,26 @@ if args.human_neural_data_type == 'human_fmri':
                     fig.savefig(os.path.join(file_dir, file_name),
                         bbox_inches='tight', transparent=True, format='png')
                     plt.close(fig)
+                    # Free the memory of the figure, which otherwise adds up
+                    gc.collect()
 
 
 # =============================================================================
 # Plot the human fMRI results (RSA searchlight)
 # =============================================================================
-if args.human_neural_data_type == 'human_fmri':
+if args.human_neural_data_type == 'human_fmri' and args.animal_time == 'averaged':
+
+    # Get the colorbar limits, which are the same for all ROIs of an animal
+    # species and, if requested, for both animal species
+    species_rois = [('macaque', macaque_rois), ('mouse', mouse_rois)]
+    vmax_searchlight = {}
+    for animal, _ in species_rois:
+        scores = [np.append(lh_rsa_searchlight[key], rh_rsa_searchlight[key])
+            for key in lh_rsa_searchlight.keys()
+            if key[0] == animal or args.shared_limits == 1]
+        vmax_searchlight[animal] = np.nanmax(scores)
 
     # Loop across animal species and ROIs
-    species_rois = [('macaque', macaque_rois), ('mouse', mouse_rois)]
     for animal, rois in species_rois:
         for roi in rois:
 
@@ -489,7 +506,7 @@ if args.human_neural_data_type == 'human_fmri':
                 subject=subject,
                 cmap=cmap,
                 vmin=0,
-                vmax=None # !!!
+                vmax=vmax_searchlight[animal]
                 )
 
             # Plot the flat brain surface
@@ -512,6 +529,8 @@ if args.human_neural_data_type == 'human_fmri':
             fig.savefig(os.path.join(save_dir, file_name),
                 bbox_inches='tight', transparent=True, format='png')
             plt.close(fig)
+            # Free the memory of the figure, which otherwise adds up
+            gc.collect()
 
 
 # =============================================================================
@@ -603,6 +622,8 @@ if args.human_neural_data_type == 'human_eeg' and \
             fig.savefig(file_name, bbox_inches='tight', transparent=True,
                 format='svg')
             plt.close(fig)
+            # Free the memory of the figure, which otherwise adds up
+            gc.collect()
 
 
 # =============================================================================
@@ -667,3 +688,5 @@ if args.human_neural_data_type == 'human_eeg' and \
                 fig.savefig(file_name, bbox_inches='tight', transparent=True,
                     format='svg')
                 plt.close(fig)
+                # Free the memory of the figure, which otherwise adds up
+                gc.collect()
