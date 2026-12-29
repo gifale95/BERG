@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03a_rsa__fmri-macaque
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa__fmri-mouse
 #SBATCH --mail-type=end
 #SBATCH --mem=5000
 #SBATCH --time=00:20:00
@@ -33,10 +33,10 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 03a_rsa.py \
+python 03_rsa.py \
     --human_neural_data_type 'human_fmri' \
     --human_encoding_model 'fmri-nsd_fsaverage-huze' \
-    --animal_neural_data_type 'macaque_utah_array' \
-    --animal_encoding_model 'utah_array-tvsd-vit_b_32' \
+    --animal_neural_data_type 'mouse_2pc' \
+    --animal_encoding_model 'calcium_2p-wang_2025-3DCNN' \
     --animal_time $animal_time \
     --images $images

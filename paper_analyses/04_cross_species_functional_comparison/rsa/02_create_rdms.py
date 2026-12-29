@@ -23,14 +23,14 @@ utah array responses, or using responses averaged across time windows centered
 on the peak response of each ROI (these time windows are provided in the TVSD
 paper). 
 
-For mice 2PC, one correlation-based RDM is built for each ROI and for each scan
-session model, using neurons with with above-threshold variance (to exclude
-neurons with peripheral receptive fields which do not respond to
+For mouse 2PC, one correlation-based RDM is built for each ROI and for each
+scan session model, using neurons with with above-threshold variance (to
+exclude neurons with peripheral receptive fields which do not respond to
 centrally-presented images) above-threshold prediction accuracy scores (at
 least N neurons per ROI; if fewer than N neurons have above-threshold
 prediction accuracy scores, pick the at most N best predicted neurons with
 prediction accuracy scores above a lower prediction accuracy threshold). The
-RDMs are created using either time-resolved in silico mice 2CP responses, or
+RDMs are created using either time-resolved in silico mouse 2PC responses, or
 using responses averaged from 67 ms after image onset until the end of the
 response.
 
@@ -39,7 +39,7 @@ Parameters
 neural_data_type : str
     The neural data type (i.e., species, neural recording modality) of the in
     silico neural responses. Possible values are: 'human_fmri', 'human_eeg',
-    'macaque_utah_array', 'mice_2pc'.
+    'macaque_utah_array', 'mouse_2pc'.
 encoding_model : str
     The name of BERG's encoding model used for generating the in silico neural
     responses.
@@ -60,7 +60,7 @@ macaque_subjects : list
     List of subject identifiers for the macaque encoding models. Since the used
     encoding models are trained on TVSD data, valid subject identifiers are
     integers 'N' and 'F'.
-mice_scan_sessions : list
+mouse_scan_sessions : list
     List of session and scan recording. Because two-photon imaging does not
     provide stable neuron identities across recording sessions, each session
     and scan is associated with a distinct encoding model readout layer.
@@ -80,7 +80,7 @@ min_units : int
     Minimum number of units (neurons, electrodes, etc.) to include in the
     analysis.
 animal_time : str
-    If 'resolved', use the resolved macaque and mice neural response time
+    If 'resolved', use the resolved macaque and mouse neural response time
     courses. If 'averaged', use time-averaged responses.
 images : str
     If 'tvsd', use the 100 testing images from TVSD.
@@ -104,13 +104,13 @@ from sklearn.svm import SVC
 from scipy.stats import zscore
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--neural_data_type', type=str, default='mice_2pc')
+parser.add_argument('--neural_data_type', type=str, default='mouse_2pc')
 parser.add_argument('--encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
 parser.add_argument('--human_fmri_subjects', type=list, default=[1, 2, 3, 4, 5, 6, 7, 8])
 parser.add_argument('--human_eeg_subject', type=int, default=1)
 parser.add_argument('--human_eeg_channels', default='O,P', type=lambda s: s.split(','))
 parser.add_argument('--macaque_subjects', type=list, default=['N', 'F'])
-parser.add_argument('--mice_scan_sessions', type=list, default=['session-4_scan-7',
+parser.add_argument('--mouse_scan_sessions', type=list, default=['session-4_scan-7',
     'session-5_scan-6', 'session-5_scan-7', 'session-6_scan-2',
     'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
     'session-7_scan-3', 'session-7_scan-5', 'session-8_scan-5',
@@ -471,31 +471,31 @@ if args.neural_data_type == 'macaque_utah_array':
 # =============================================================================
 # Load the in silico neural responses
 # =============================================================================
-# For mice 2PC, one correlation-based RDM is built for each ROI and for each
+# For mouse 2PC, one correlation-based RDM is built for each ROI and for each
 # scan session model, using neurons with with above-threshold variance (to
 # exclude neurons with peripheral receptive fields which do not respond to
 # centrally-presented images) above-threshold prediction accuracy scores (at
 # least N neurons per ROI; if fewer than N neurons have above-threshold
 # prediction accuracy scores, pick the at most N best predicted neurons with
 # prediction accuracy scores above a lower prediction accuracy threshold). The
-# RDMs are created using either time-resolved in silico mice 2CP responses, or
+# RDMs are created using either time-resolved in silico mouse 2CP responses, or
 # using responses averaged from 67 ms after image onset until the end of the
 # response.
 
-if args.neural_data_type == 'mice_2pc':
+if args.neural_data_type == 'mouse_2pc':
 
-    # Loop across mice scan sessions
-    for s, ses in enumerate(tqdm(args.mice_scan_sessions)):
+    # Loop across mouse scan sessions
+    for s, ses in enumerate(tqdm(args.mouse_scan_sessions)):
 
         # Load the in silico macaque utah array responses
         data_dir = os.path.join(args.berg_dir,
             'cross_species_functional_comparison', 'rsa', 'insilico_responses',
             f'images-{args.images}', args.neural_data_type, args.encoding_model,
-            f'insilico_mice_2pc_responses_{ses}.npy')
+            f'insilico_mouse_2pc_responses_{ses}.npy')
         insilico_resp = np.load(data_dir, allow_pickle=True).item()
 
         # Get the RDM lower triangle indices
-        tril_idx = np.tril_indices(len(insilico_resp['mice_2pc']), k=-1)
+        tril_idx = np.tril_indices(len(insilico_resp['mouse_2pc']), k=-1)
 
         # Divide the in silico neural responses and prediction accuracy into
         # ROIs
@@ -504,7 +504,7 @@ if args.neural_data_type == 'mice_2pc':
         roi_masks = insilico_resp['metadata']['calcium_2p']['roi']
         for key, val in roi_masks.items():
             idx_roi = np.where(val)[0]
-            roi_resp[key] = insilico_resp['mice_2pc'][:,:,idx_roi]
+            roi_resp[key] = insilico_resp['mouse_2pc'][:,:,idx_roi]
             roi_acc[key] = np.nan_to_num(
                 insilico_resp['metadata']['encoding_model']['cc_abs'][idx_roi])
 
@@ -539,7 +539,7 @@ if args.neural_data_type == 'mice_2pc':
                 idx_acc = np.logical_and(idx_1, idx_2)
             roi_resp[roi] = roi_resp[roi][:,:,idx_acc]
 
-        # If requested, average the mice 2PC responses of each ROI from 67 to
+        # If requested, average the mouse 2PC responses of each ROI from 67 to
         # 500 ms after image onset. The first two image frames (0 and 33 ms)
         # are left out, since V1 starts responding at ~40-50 ms
         if args.animal_time == 'averaged':
@@ -592,6 +592,6 @@ if args.neural_data_type == 'mice_2pc':
             f'images-{args.images}', args.neural_data_type,
             args.encoding_model)
         os.makedirs(save_dir, exist_ok=True)
-        file_name = f'mice_2pc_rdms_{ses}_time-{args.animal_time}.npy'
+        file_name = f'mouse_2pc_rdms_{ses}_time-{args.animal_time}.npy'
         np.save(os.path.join(save_dir, file_name), data)
         del data, rdms, insilico_resp, roi_resp, roi_acc

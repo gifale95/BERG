@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-04_plot__fmri_animal_time-resolved
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-05_plot_rsa__fmri_animal_time-averaged
 #SBATCH --mail-type=end
 #SBATCH --mem=5000
-#SBATCH --time=02:00:00
+#SBATCH --time=00:20:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
@@ -27,10 +27,10 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 04_plot.py \
+python 05_plot_rsa.py \
     --human_neural_data_type 'human_fmri' \
     --human_encoding_model 'fmri-nsd_fsaverage-huze' \
     --macaque_encoding_model 'utah_array-tvsd-vit_b_32' \
-    --mice_encoding_model 'calcium_2p-wang_2025-3DCNN' \
-    --animal_time 'resolved' \
+    --mouse_encoding_model 'calcium_2p-wang_2025-3DCNN' \
+    --animal_time 'averaged' \
     --images $images

@@ -1,7 +1,7 @@
-"""Plot the recording sites of the in silico mice and macaque responses on
+"""Plot the recording sites of the in silico mouse and macaque responses on
 template brains, colored based on their area.
 
-For mice 2-photon calcium imaging (2PC), the neurons are plotted on a top view
+For mouse 2-photon calcium imaging (2PC), the neurons are plotted on a top view
 of the Allen Mouse Brain Common Coordinate Framework (CCFv3). The metadata has
 the position of each neuron within the recording window, but not within the
 brain. The recording window is therefore shifted and rotated on the template
@@ -9,18 +9,21 @@ brain, until as many neurons as possible are located in the template area with
 the same name. One shift and one rotation are used for all scan sessions, since
 these come from the same mouse, and share the same neuron coordinates.
 
-For macaque utah array, the electrodes are plotted on a side view of the NIMH
-Macaque Template (NMT v1.2), separately for each macaque. The metadata does not
-have the electrode positions. These come from "template_brains.json", and are
-approximate: they are based on the schematic in Fig. 1A of Papale et al., 2025
-(see the notes in "template_brains.json").
+For macaque utah array, the electrodes are plotted on a side view of the
+Yerkes19 macaque template, separately for each macaque. The metadata does not
+have the electrode positions. These come from "template_brains.json": the
+position of each array was read from the surgical photos in Fig. S1 of Papale et
+al., 2025, and transferred to the template brain by aligning the sulci (expected
+error: 1-3 mm). The template areas come from an atlas, and not from the two
+macaques. Some electrodes are therefore located outside the template area with
+the same name. For more information, see the notes in "template_brains.json".
 
 Parameters
 ----------
-mice_encoding_model : str
-    The name of BERG's encoding model used for generating the in silico mice
+mouse_encoding_model : str
+    The name of BERG's encoding model used for generating the in silico mouse
     neural responses.
-mice_scan_sessions : list
+mouse_scan_sessions : list
     List of session and scan recording. Available session and scan
     configurations are:
     'session-4_scan-7', 'session-5_scan-6', 'session-5_scan-7',
@@ -56,8 +59,8 @@ from matplotlib.path import Path
 # Input arguments
 # =============================================================================
 parser = argparse.ArgumentParser()
-parser.add_argument('--mice_encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
-parser.add_argument('--mice_scan_sessions', type=list, default=['session-4_scan-7',
+parser.add_argument('--mouse_encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
+parser.add_argument('--mouse_scan_sessions', type=list, default=['session-4_scan-7',
     'session-5_scan-6', 'session-5_scan-7', 'session-6_scan-2',
     'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
     'session-7_scan-3', 'session-7_scan-5', 'session-8_scan-5',
@@ -93,17 +96,17 @@ with open(os.path.join(script_dir, 'template_brains.json')) as file:
 
 
 # =============================================================================
-# Load the mice neuron positions
+# Load the mouse neuron positions
 # =============================================================================
 berg = BERG(berg_dir=args.berg_dir)
 
-mice_rois = ['V1', 'LM', 'AL', 'RL']
-mice_pos = []
-mice_roi_idx = []
+mouse_rois = ['V1', 'LM', 'AL', 'RL']
+mouse_pos = []
+mouse_roi_idx = []
 
-for ses in tqdm(args.mice_scan_sessions):
+for ses in tqdm(args.mouse_scan_sessions):
     metadata = berg.get_model_metadata(
-        args.mice_encoding_model,
+        args.mouse_encoding_model,
         subject=ses
     )
 
@@ -112,13 +115,13 @@ for ses in tqdm(args.mice_scan_sessions):
     # of the template brain (x: left to right; y: posterior to anterior). The
     # recordings come from the right hemisphere, so lateral is on the right.
     coordinates = metadata['calcium_2p']['coordinates']
-    mice_pos.append(
+    mouse_pos.append(
         np.column_stack((-coordinates[:,1], coordinates[:,0])) / 1000)
     # Shape: (n_neurons, 2)
 
     # Get the index of each neuron's area
     roi_masks = metadata['calcium_2p']['roi']
-    mice_roi_idx.append(np.argmax([roi_masks[roi] for roi in mice_rois], 0))
+    mouse_roi_idx.append(np.argmax([roi_masks[roi] for roi in mouse_rois], 0))
     # Shape: (n_neurons,)
 
 
@@ -159,14 +162,14 @@ map_x = np.arange(0, 6, resolution)
 map_y = np.arange(-6, 0, resolution)
 map_points = np.stack(np.meshgrid(map_x, map_y), -1).reshape(-1, 2)
 roi_map = np.full(len(map_points), -1)
-for r, roi in enumerate(mice_rois):
+for r, roi in enumerate(mouse_rois):
     for outline in template['mouse']['areas'][roi]:
         roi_map[Path(outline).contains_points(map_points)] = r
 roi_map = np.reshape(roi_map, (len(map_y), len(map_x)))
 
 # Position of all neurons relative to the center of the recording window
-all_pos = np.concatenate(mice_pos)
-all_roi_idx = np.concatenate(mice_roi_idx)
+all_pos = np.concatenate(mouse_pos)
+all_roi_idx = np.concatenate(mouse_roi_idx)
 window_center = (np.min(all_pos, 0) + np.max(all_pos, 0)) / 2
 all_pos = all_pos - window_center
 
@@ -187,12 +190,12 @@ for i in tqdm(range(7)):
             roi_map[idx_y.astype(int),idx_x.astype(int)] == all_roi_idx)
     best_placement = placements[np.argmax(overlap)]
     steps = steps / 2
-print('\nMice neurons in the template area with the same name: {:.1f}%'.format(
+print('\nmouse neurons in the template area with the same name: {:.1f}%'.format(
     np.max(overlap) * 100))
 
 # Place the neurons of each scan session on the template brain
-for s in range(len(mice_pos)):
-    mice_pos[s] = place_window(mice_pos[s] - window_center, *best_placement)
+for s in range(len(mouse_pos)):
+    mouse_pos[s] = place_window(mouse_pos[s] - window_center, *best_placement)
 
 
 # =============================================================================
@@ -211,6 +214,14 @@ for sub in args.macaque_subjects:
     macaque_roi_idx[sub] = metadata['roi']['roi_assignments']
     macaque_pos[sub] = np.array(template['macaque']['electrodes'][sub])
     # Shape: (n_electrodes, 2)
+
+    # Get the percentage of electrodes in the template area with the same name
+    print(f'\nMonkey {sub} electrodes in the template area with the same name:')
+    for roi, r in macaque_rois.items():
+        pos = macaque_pos[sub][macaque_roi_idx[sub] == r]
+        inside = np.any([Path(outline).contains_points(pos)
+            for outline in template['macaque']['areas'][roi]], 0)
+        print('{}: {:.0f}%'.format(roi, np.mean(inside) * 100))
 
 
 # =============================================================================
@@ -336,10 +347,10 @@ def plot_directions(ax, x, y, length, labels):
 
 
 # =============================================================================
-# Plot the mice neurons (all scan sessions together)
+# Plot the mouse neurons (all scan sessions together)
 # =============================================================================
-colors = sample_cmap(len(mice_rois))
-all_pos = np.concatenate(mice_pos)
+colors = sample_cmap(len(mouse_rois))
+all_pos = np.concatenate(mouse_pos)
 
 # Part of the template brain shown when zooming in on the recording window
 zoom_center = best_placement[:2]
@@ -353,19 +364,19 @@ fig, axs = plt.subplots(nrows=1, ncols=2, figsize=(17, 9),
 axs = np.reshape(axs, (-1))
 
 # Plot the neurons on the whole brain
-plot_template_brain(axs[0], template['mouse'], mice_rois, colors)
+plot_template_brain(axs[0], template['mouse'], mouse_rois, colors)
 plot_recording_sites(axs[0], all_pos, all_roi_idx, colors, s=.2,
     rasterized=True)
 plot_directions(axs[0], -4.1, 4.2, .5, ['L', 'R', 'P', 'A'])
 plot_scale_bar(axs[0], 4.3, -7.9, 1, '1 mm')
 
 # Plot the neurons within the recording window
-plot_template_brain(axs[1], template['mouse'], mice_rois, colors)
+plot_template_brain(axs[1], template['mouse'], mouse_rois, colors)
 plot_recording_sites(axs[1], all_pos, all_roi_idx, colors, s=1,
     rasterized=True)
 axs[1].set_xlim(zoom_x)
 axs[1].set_ylim(zoom_y)
-for r, roi in enumerate(mice_rois):
+for r, roi in enumerate(mouse_rois):
     x, y = np.median(all_pos[all_roi_idx == r], 0)
     axs[1].text(x, y, roi, ha='center', va='center', zorder=4,
         bbox=dict(facecolor='w', edgecolor='none', alpha=.8, pad=3))
@@ -382,13 +393,13 @@ for y in zoom_y:
         shrinkB=0))
 
 # Save the figure
-fig.savefig(os.path.join(save_dir, 'mice_2pc_neurons_all_sessions.svg'),
+fig.savefig(os.path.join(save_dir, 'mouse_2pc_neurons_all_sessions.svg'),
     dpi=300, bbox_inches='tight', transparent=True, format='svg')
 plt.close()
 
 
 # =============================================================================
-# Plot the mice neurons (separately for each scan session)
+# Plot the mouse neurons (separately for each scan session)
 # =============================================================================
 # Create the figure
 fig, axs = plt.subplots(nrows=3, ncols=5, figsize=(25, 17),
@@ -396,27 +407,27 @@ fig, axs = plt.subplots(nrows=3, ncols=5, figsize=(25, 17),
 axs = np.reshape(axs, (-1))
 
 # Plot the neurons of each scan session within the recording window
-for s, ses in enumerate(tqdm(args.mice_scan_sessions)):
-    plot_template_brain(axs[s], template['mouse'], mice_rois, colors)
-    plot_recording_sites(axs[s], mice_pos[s], mice_roi_idx[s], colors, s=5,
+for s, ses in enumerate(tqdm(args.mouse_scan_sessions)):
+    plot_template_brain(axs[s], template['mouse'], mouse_rois, colors)
+    plot_recording_sites(axs[s], mouse_pos[s], mouse_roi_idx[s], colors, s=5,
         rasterized=True)
     axs[s].set_xlim(zoom_x)
     axs[s].set_ylim(zoom_y)
     session, scan = ses.replace('session-', '').split('_scan-')
     axs[s].set_title(
-        f'Session {session}, scan {scan}\n{len(mice_pos[s]):,} neurons',
+        f'Session {session}, scan {scan}\n{len(mouse_pos[s]):,} neurons',
         fontsize=fontsize)
 plot_scale_bar(axs[0], zoom_x[1]-.36, zoom_y[0]+.06, .2, '200 µm')
 
 # Use the first empty axes as legend, and remove the other ones
-for ax in axs[len(args.mice_scan_sessions):]:
+for ax in axs[len(args.mouse_scan_sessions):]:
     ax.axis('off')
-for r, roi in enumerate(mice_rois):
-    axs[len(args.mice_scan_sessions)].text(.1, .8-r*.15, roi, color=colors[r],
+for r, roi in enumerate(mouse_rois):
+    axs[len(args.mouse_scan_sessions)].text(.1, .8-r*.15, roi, color=colors[r],
         fontsize=fontsize*1.5, fontweight='bold')
 
 # Save the figure
-fig.savefig(os.path.join(save_dir, 'mice_2pc_neurons_single_sessions.svg'),
+fig.savefig(os.path.join(save_dir, 'mouse_2pc_neurons_single_sessions.svg'),
     dpi=200, bbox_inches='tight', transparent=True, format='svg')
 plt.close()
 
@@ -432,7 +443,7 @@ fig, axs = plt.subplots(nrows=1, ncols=len(args.macaque_subjects),
 axs = np.reshape(axs, (-1))
 
 # Plot the electrodes of each macaque
-label_pos = {'V1': (40.5, 3), 'V4': (25.2, 20.3), 'IT': (6.5, -13)}
+label_pos = {'V1': (39, -1), 'V4': (28.6, 14.8), 'IT': (10.5, -13)}
 for ax, sub in zip(axs, args.macaque_subjects):
     plot_template_brain(ax, template['macaque'], macaque_rois.keys(), colors)
     plot_recording_sites(ax, macaque_pos[sub], macaque_roi_idx[sub], colors,
@@ -441,7 +452,7 @@ for ax, sub in zip(axs, args.macaque_subjects):
         ax.text(x, y, roi, ha='center', va='center', zorder=4)
     ax.set_title(f'Monkey {sub}', fontsize=fontsize)
 plot_directions(axs[0], -24, 22.5, 2.5, ['A', 'P', 'V', 'D'])
-plot_scale_bar(axs[0], 36, -18.5, 10, '1 cm')
+plot_scale_bar(axs[0], 37, -25, 10, '1 cm')
 
 # Save the figure
 fig.savefig(os.path.join(save_dir, 'macaque_utah_array_electrodes.svg'),

@@ -1,10 +1,10 @@
-"""Generate in silico mice 2-photon calcium imaging (2PC) responses to
+"""Generate in silico mouse 2-photon calcium imaging (2PC) responses to
 naturalistic images.
 
 Parameters
 ----------
 encoding_model : str
-    The name of BERG's encoding model used for generating the in silico mice
+    The name of BERG's encoding model used for generating the in silico mouse
     2-photon calcium imaging (2PC) responses.
 scan_sessions : str
     Because two-photon imaging does not provide stable neuron identities across
@@ -52,7 +52,7 @@ parser.add_argument('--things_dir', default='/scratch/giffordale95/datasets/imag
 parser.add_argument('--nsd_dir', default='/scratch/ccn_datasets/natural-scenes-dataset', type=str)
 args, unknown = parser.parse_known_args()
 
-print('>>> Generate in silico mice 2PC responses <<<')
+print('>>> Generate in silico mouse 2PC responses <<<')
 print('\nInput arguments:')
 for key, val in vars(args).items():
     print('{:16} {}'.format(key, val))
@@ -62,7 +62,7 @@ for key, val in vars(args).items():
 # Create the save directory
 # =============================================================================
 save_dir = os.path.join(args.berg_dir, 'cross_species_functional_comparison',
-    'rsa', 'insilico_responses', f'images-{args.images}', 'mice_2pc',
+    'rsa', 'insilico_responses', f'images-{args.images}', 'mouse_2pc',
     args.encoding_model)
 os.makedirs(save_dir, exist_ok=True)
 
@@ -132,7 +132,7 @@ elif args.images == 'nsd':
 # images to their model ("Frame.video" in https://github.com/cajal/foundation).
 
 # Size (in pixels) of the video frames required by the model. Each frame stands
-# for the full 16:9 monitor that the mice were watching.
+# for the full 16:9 monitor that the mouse were watching.
 frame_height = 144
 frame_width = 256
 
@@ -208,7 +208,7 @@ del videos
 
 
 # =============================================================================
-# Generate the in silico mice 2pc responses
+# Generate the in silico mouse 2pc responses
 # =============================================================================
 # Initialize BERG
 berg = BERG(berg_dir=args.berg_dir)
@@ -219,22 +219,22 @@ model = berg.get_encoding_model(
     train_session=args.scan_session
     )
 
-# Generate the in silico mice 2pc array responses
-mice_2pc, metadata = berg.encode(model, images, return_metadata=True)
+# Generate the in silico mouse 2pc array responses
+mouse_2pc, metadata = berg.encode(model, images, return_metadata=True)
 
 
 # =============================================================================
-# Save the in silico mice 2pc responses
+# Save the in silico mouse 2pc responses
 # =============================================================================
 data = {
-    'mice_2pc': mice_2pc,
+    'mouse_2pc': mouse_2pc,
     'metadata': metadata
 }
 
-file_name = f'insilico_mice_2pc_responses_{args.scan_session}.npy'
+file_name = f'insilico_mouse_2pc_responses_{args.scan_session}.npy'
 np.save(os.path.join(save_dir, file_name), data)
 
 # Delete unused variables
-del mice_2pc, data, metadata
+del mouse_2pc, data, metadata
 torch.cuda.empty_cache()
 gc.collect()

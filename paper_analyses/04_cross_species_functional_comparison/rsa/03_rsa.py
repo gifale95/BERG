@@ -1,4 +1,4 @@
-"""Perform RSA between human (fMRI or EEG) and animal (monkey or mice) in
+"""Perform RSA between human (fMRI or EEG) and animal (monkey or mouse) in
 silico responses to images.
 
 The RSA is performed independently for each human fMRI ROI or EEG time point,
@@ -29,8 +29,8 @@ human_eeg_subjects : list
     encoding models are trained on THINGS EEG2 data, valid subject identifiers
     are integers from 1 to 10.
 animal_neural_data_type : str
-    Whether the anmial neural data is macaque ('macaque_utah_array') or mice
-    ('mice_2pc').
+    Whether the anmial neural data is macaque ('macaque_utah_array') or mouse
+    ('mouse_2pc').
 animal_encoding_model : str
     The name of BERG's encoding model used for generating the in silico animal
     neural responses.
@@ -38,7 +38,7 @@ macaque_subjects : list
     List of subject identifiers for the macaque encoding models. Since the used
     encoding models are trained on TVSD data, valid subject identifiers are
     integers 'N' and 'F'.
-mice_scan_sessions : list
+mouse_scan_sessions : list
     List of session and scan recording. Because two-photon imaging does not
     provide stable neuron identities across recording sessions, each session
     and scan is associated with a distinct encoding model readout layer.
@@ -51,7 +51,7 @@ mice_scan_sessions : list
     'session-8_scan-5', 'session-9_scan-3', 'session-9_scan-4',
     'session-9_scan-6'.
 animal_time : str
-    If 'resolved', use the resolved macaque and mice neural response time
+    If 'resolved', use the resolved macaque and mouse neural response time
     courses. If 'averaged', use time-averaged responses.
 images : str
     If 'tvsd', use the 100 testing images from TVSD.
@@ -72,10 +72,10 @@ parser.add_argument('--human_neural_data_type', type=str, default='human_fmri')
 parser.add_argument('--human_encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
 parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
 parser.add_argument('--human_eeg_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], type=list)
-parser.add_argument('--animal_neural_data_type', type=str, default='macaque_utah_array')
-parser.add_argument('--animal_encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
+parser.add_argument('--animal_neural_data_type', type=str, default='mouse_2pc')
+parser.add_argument('--animal_encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
 parser.add_argument('--macaque_subjects', default=['N', 'F'], type=list)
-parser.add_argument('--mice_scan_sessions', type=list, default=['session-4_scan-7',
+parser.add_argument('--mouse_scan_sessions', type=list, default=['session-4_scan-7',
     'session-5_scan-6', 'session-5_scan-7', 'session-6_scan-2',
     'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
     'session-7_scan-3', 'session-7_scan-5', 'session-8_scan-5',
@@ -126,9 +126,9 @@ if args.animal_neural_data_type == 'macaque_utah_array':
         animal_rdms.append(data['rdms'])
         animal_metadata.append(data['metadata'])
         del data
-elif args.animal_neural_data_type == 'mice_2pc':
-    for ses in args.mice_scan_sessions:
-        file_name = f'mice_2pc_rdms_{ses}_time-{args.animal_time}.npy'
+elif args.animal_neural_data_type == 'mouse_2pc':
+    for ses in args.mouse_scan_sessions:
+        file_name = f'mouse_2pc_rdms_{ses}_time-{args.animal_time}.npy'
         data = np.load(os.path.join(data_dir, file_name),
             allow_pickle=True).item()
         animal_rdms.append(data['rdms'])
@@ -262,7 +262,7 @@ if args.human_neural_data_type == 'human_fmri':
                 rsa_part_corr[roi_hum][roi_ani] = np.zeros((n_human_sub,
                     n_animal_sub))
 
-    # Loop across animal subjects (or scan sessions for mice)
+    # Loop across animal subjects (or scan sessions for mouse)
     for s_ani, rdms_ani in enumerate(tqdm(animal_rdms)):
         rdms_ani = {roi: standardize_rdms(rdm) for roi, rdm in rdms_ani.items()}
 
@@ -308,7 +308,7 @@ if args.human_neural_data_type == 'human_eeg':
             rsa_part_corr[roi_ani] = np.zeros((n_human_sub, n_human_times,
                 n_animal_sub))
 
-    # Loop across animal subjects (or scan sessions for mice)
+    # Loop across animal subjects (or scan sessions for mouse)
     for s_ani, rdms_ani in enumerate(tqdm(animal_rdms)):
         rdms_ani = {roi: standardize_rdms(rdm) for roi, rdm in rdms_ani.items()}
 

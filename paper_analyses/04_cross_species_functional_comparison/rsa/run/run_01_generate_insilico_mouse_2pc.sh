@@ -1,18 +1,18 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03a_rsa__eeg-mice
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-01_generate_insilico_mouse_2pc
 #SBATCH --mail-type=end
 #SBATCH --mem=5000
-#SBATCH --time=00:20:00
+#SBATCH --time=02:00:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
-declare -a animal_time_all
+declare -a scan_session_all
 declare -a images_all
 index=0
-for t in 'resolved' 'averaged' ; do
+for s in 'session-4_scan-7' 'session-5_scan-6' 'session-5_scan-7' 'session-6_scan-2' 'session-6_scan-4' 'session-6_scan-6' 'session-6_scan-7' 'session-7_scan-3' 'session-7_scan-5' 'session-8_scan-5' 'session-9_scan-3' 'session-9_scan-4' 'session-9_scan-6' ; do
     for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
-        animal_time_all[$index]=$t
+        scan_session_all[$index]=$s
         images_all[$index]=$i
         ((index=index+1))
     done
@@ -20,9 +20,9 @@ done
 
 # Extract the parameters
 echo SLURM_ARRAY_JOB_ID: $SLURM_ARRAY_TASK_ID
-animal_time=${animal_time_all[$SLURM_ARRAY_TASK_ID]}
+scan_session=${scan_session_all[$SLURM_ARRAY_TASK_ID]}
 images=${images_all[$SLURM_ARRAY_TASK_ID]}
-echo animal_time: $animal_time
+echo scan_session: $scan_session
 echo images: $images
 
 # Activate the Anaconda environment
@@ -33,10 +33,4 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 03a_rsa.py \
-    --human_neural_data_type 'human_eeg' \
-    --human_encoding_model 'eeg-things_eeg_2-dinov2l' \
-    --animal_neural_data_type 'mice_2pc' \
-    --animal_encoding_model 'calcium_2p-wang_2025-3DCNN' \
-    --animal_time $animal_time \
-    --images $images
+python 01_generate_insilico_mouse_2pc.py --scan_session $scan_session --images $images

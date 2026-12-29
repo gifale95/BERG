@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03a_rsa__eeg-macaque
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-02_create_rdms__mouse
 #SBATCH --mail-type=end
-#SBATCH --mem=5000
-#SBATCH --time=00:20:00
+#SBATCH --mem=3000
+#SBATCH --time=00:10:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
@@ -33,10 +33,4 @@ conda activate berg
 cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
 
 # Run the job
-python 03a_rsa.py \
-    --human_neural_data_type 'human_eeg' \
-    --human_encoding_model 'eeg-things_eeg_2-dinov2l' \
-    --animal_neural_data_type 'macaque_utah_array' \
-    --animal_encoding_model 'utah_array-tvsd-vit_b_32' \
-    --animal_time $animal_time \
-    --images $images
+python 02_create_rdms.py --neural_data_type 'mouse_2pc' --encoding_model 'calcium_2p-wang_2025-3DCNN' --animal_time $animal_time --images $images

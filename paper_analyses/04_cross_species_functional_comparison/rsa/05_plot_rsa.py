@@ -1,5 +1,5 @@
 """Plot the results of the RSA between human (fMRI or EEG) and animal (macaque
-and mice) in silico responses to images.
+and mouse) in silico responses to images.
 
 For human fMRI, the RSA correlation and partial correlation scores are plotted
 on flat cortical surfaces, separately for each animal ROI (and for each animal
@@ -12,7 +12,7 @@ as time courses if using time-averaged animal data (one plot for each animal
 species, with one curve for each animal ROI), or as heatmaps if using
 time-resolved animal data (one plot for each animal ROI).
 
-All scores are averaged across human subjects, and across macaques or mice scan
+All scores are averaged across human subjects, and across macaques or mouse scan
 sessions, ignoring the NaN scores.
 
 The colorbar and y-axis limits are the same across all animal ROIs and time
@@ -26,14 +26,37 @@ human_neural_data_type : str
 human_encoding_model : str
     The name of BERG's encoding model used for generating the in silico human
     neural responses.
+human_fmri_subjects : list
+    The subject identifiers for the fMRI encoding models. Since the used
+    encoding models are trained on NSD data, valid subject identifiers are
+    integers from 1 to 8.
+fmri_ncsnr_threshold : float
+    The threshold on the noise ceiling signal-to-noise ratio (NCSNR) for fMRI
+    vertex selection.
 macaque_encoding_model : str
     The name of BERG's encoding model used for generating the in silico macaque
     neural responses.
-mice_encoding_model : str
-    The name of BERG's encoding model used for generating the in silico mice
+mouse_encoding_model : str
+    The name of BERG's encoding model used for generating the in silico mouse
     neural responses.
+macaque_subjects : list
+    List of subject identifiers for the macaque encoding models. Since the used
+    encoding models are trained on TVSD data, valid subject identifiers are
+    integers 'N' and 'F'.
+mouse_scan_sessions : list
+    List of session and scan recording. Because two-photon imaging does not
+    provide stable neuron identities across recording sessions, each session
+    and scan is associated with a distinct encoding model readout layer.
+    Different sessions therefore have different numbers of neurons and
+    independent readout weights, even when recorded from the same animal.
+    Available session and scan configurations are:
+    'session-4_scan-7', 'session-5_scan-6', 'session-5_scan-7',
+    'session-6_scan-2', 'session-6_scan-4', 'session-6_scan-6',
+    'session-6_scan-7', 'session-7_scan-3', 'session-7_scan-5',
+    'session-8_scan-5', 'session-9_scan-3', 'session-9_scan-4',
+    'session-9_scan-6'.
 animal_time : str
-    If 'resolved', plot the results of the resolved macaque and mice neural
+    If 'resolved', plot the results of the resolved macaque and mouse neural
     response time courses. If 'averaged', plot the results of the time-averaged
     responses.
 shared_limits : int
@@ -75,8 +98,16 @@ from matplotlib.collections import LineCollection
 parser = argparse.ArgumentParser()
 parser.add_argument('--human_neural_data_type', type=str, default='human_fmri')
 parser.add_argument('--human_encoding_model', type=str, default='fmri-nsd_fsaverage-huze')
+parser.add_argument('--human_fmri_subjects', default=[1, 2, 3, 4, 5, 6, 7, 8], type=list)
+parser.add_argument('--fmri_ncsnr_threshold', default=0.2, type=float)
 parser.add_argument('--macaque_encoding_model', type=str, default='utah_array-tvsd-vit_b_32')
-parser.add_argument('--mice_encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
+parser.add_argument('--mouse_encoding_model', type=str, default='calcium_2p-wang_2025-3DCNN')
+parser.add_argument('--macaque_subjects', default=['N', 'F'], type=list)
+parser.add_argument('--mouse_scan_sessions', type=list, default=['session-4_scan-7',
+    'session-5_scan-6', 'session-5_scan-7', 'session-6_scan-2',
+    'session-6_scan-4', 'session-6_scan-6', 'session-6_scan-7',
+    'session-7_scan-3', 'session-7_scan-5', 'session-8_scan-5',
+    'session-9_scan-3', 'session-9_scan-4', 'session-9_scan-6'])
 parser.add_argument('--animal_time', type=str, default='averaged')
 parser.add_argument('--shared_limits', type=int, default=0)
 parser.add_argument('--macaque_time_step', type=int, default=10)
@@ -110,7 +141,7 @@ score_types = {
 }
 animals = {
     'macaque_utah_array': args.macaque_encoding_model,
-    'mice_2pc': args.mice_encoding_model
+    'mouse_2pc': args.mouse_encoding_model
 }
 
 rsa = {}
@@ -126,7 +157,7 @@ for animal, animal_model in animals.items():
         f'{animal}_{animal_model}', f'rsa_time-{args.animal_time}.npy')
     results = np.load(results_dir, allow_pickle=True).item()
 
-    # Average the scores across human subjects, and across macaques or mice
+    # Average the scores across human subjects, and across macaques or mouse
     # scan sessions
     for score_type in score_types.keys():
         scores = results[score_type]
@@ -149,8 +180,8 @@ for animal, animal_model in animals.items():
         if animal == 'macaque_utah_array':
             animal_times[animal] = \
                 results['animal_metadata'][0]['utah_array']['times']
-        elif animal == 'mice_2pc':
-            # The mice RDMs start from image onset, with one time point for
+        elif animal == 'mouse_2pc':
+            # The mouse RDMs start from image onset, with one time point for
             # each video frame (30 Hz)
             n_times = rsa[score_type,animal,roi].shape[1]
             animal_times[animal] = np.arange(n_times) * 1000 / 30
@@ -158,6 +189,75 @@ for animal, animal_model in animals.items():
 # Get the human EEG time points (in seconds)
 if args.human_neural_data_type == 'human_eeg':
     human_times = results['human_metadata'][0]['eeg']['times']
+
+
+# =============================================================================
+# Load the searchlight RSA results, and average them across subjects
+# =============================================================================
+# Empty searchlight RSA results dictionaries
+macaque_rois = ['V1', 'V4', 'IT']
+mouse_rois = ['V1', 'LM', 'AL', 'RL']
+lh_rsa_searchlight = {}
+rh_rsa_searchlight = {}
+for mac_roi in macaque_rois:
+    lh_rsa_searchlight[('macaque', mac_roi)] = []
+    rh_rsa_searchlight[('macaque', mac_roi)] = []
+for mou_roi in mouse_rois:
+    lh_rsa_searchlight[('mouse', mou_roi)] = []
+    rh_rsa_searchlight[('mouse', mou_roi)] = []
+
+# Load the searchlight RSA results
+fmri_metadata = []
+for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
+    data_dir = os.path.join(args.berg_dir,
+        'cross_species_functional_comparison', 'rsa',
+        'searchlight_rsa_results', f'images-{args.images}',
+        f'macaque-{args.macaque_encoding_model}_mouse-{args.mouse_encoding_model}')
+    lh_data = np.load(os.path.join(data_dir,
+        f'searchlight_rsa_fmri_sub-{sub:02d}_lh.npy'), allow_pickle=True).item()
+    rh_data = np.load(os.path.join(data_dir,
+        f'searchlight_rsa_fmri_sub-{sub:02d}_rh.npy'), allow_pickle=True).item()
+
+    # Average the results across macaque subjects
+    for mac_roi in macaque_rois:
+        lh_res = []
+        rh_res = []
+        for mac_sub in args.macaque_subjects:
+            if ('macaque', mac_sub, mac_roi) in lh_data['rsa'].keys():
+                lh_res.append(lh_data['rsa'][('macaque',mac_sub,mac_roi)])
+                rh_res.append(rh_data['rsa'][('macaque',mac_sub,mac_roi)])
+        lh_rsa_searchlight[('macaque', mac_roi)].append(
+            np.nanmean(lh_res, axis=0))
+        rh_rsa_searchlight[('macaque', mac_roi)].append(
+            np.nanmean(rh_res, axis=0))
+        del lh_res, rh_res
+
+    # Average the results across mouse scan sessions
+    for mou_roi in mouse_rois:
+        lh_res = []
+        rh_res = []
+        for mou_scan in args.mouse_scan_sessions:
+            if ('mouse', mou_scan, mou_roi) in lh_data['rsa'].keys():
+                lh_res.append(lh_data['rsa'][('mouse', mou_scan, mou_roi)])
+                rh_res.append(rh_data['rsa'][('mouse', mou_scan, mou_roi)])
+        lh_rsa_searchlight[('mouse', mou_roi)].append(
+            np.nanmean(lh_res, axis=0))
+        rh_rsa_searchlight[('mouse', mou_roi)].append(
+            np.nanmean(rh_res, axis=0))
+        del lh_res, rh_res
+
+# NCSNR vertex thresholding
+for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
+    lh_idx = fmri_metadata[s]['fmri']['lh_ncsnr'] >= args.ncsnr_threshold
+    rh_idx = fmri_metadata[s]['fmri']['rh_ncsnr'] >= args.ncsnr_threshold
+    for key in lh_rsa_searchlight.keys():
+        lh_rsa_searchlight[key][s][~lh_idx] = np.nan
+        rh_rsa_searchlight[key][s][~rh_idx] = np.nan
+
+# Average the RSA scores across human fMRI subjects
+for key in lh_rsa_searchlight.keys():
+    lh_rsa_searchlight[key] = np.nanmean(lh_rsa_searchlight[key], 0)
+    rh_rsa_searchlight[key] = np.nanmean(rh_rsa_searchlight[key], 0)
 
 
 # =============================================================================
@@ -321,6 +421,52 @@ if args.human_neural_data_type == 'human_fmri':
 
 
 # =============================================================================
+# Plot the human fMRI results (RSA searchlight)
+# =============================================================================
+if args.human_neural_data_type == 'human_fmri':
+
+    # Loop across animal species and ROIs
+    species_rois = [('macaque', macaque_rois), ('mouse', mouse_rois)]
+    for animal, rois in species_rois:
+        for roi in rois:
+
+            # Append the searchlight RSA scores across left and right
+            # hemishperes
+            data = np.append(lh_rsa_searchlight[(animal, roi)],
+                rh_rsa_searchlight[(animal, roi)])
+
+            # Create the flat brain surface
+            vertex_data = cortex.Vertex(
+                data,
+                subject=subject,
+                cmap=cmap,
+                vmin=0,
+                vmax=None # !!!
+                )
+
+            # Plot the flat brain surface
+            fig = cortex.quickshow(
+                vertex_data,
+                height=height,
+                with_curvature=True,
+                with_rois=True,
+                roi_list=['E', 'I', 'V', 'L', 'D'], # 'Early', 'Intermediate', 'Ventral', 'Lateral', 'Dorsal'
+                linewidth=5,
+                linecolor=(1, 1, 1),
+                with_labels=True,
+                labelsize=60,
+                curvature_brightness=0.4,
+                with_colorbar=True
+                )
+
+            # Save the figure
+            file_name = f'fmri_searchlight_rsa_{animal}_roi-{roi}.png'
+            fig.savefig(os.path.join(save_dir, file_name),
+                bbox_inches='tight', transparent=True, format='png')
+            plt.close(fig)
+
+
+# =============================================================================
 # Plot the human EEG results
 # =============================================================================
 if args.human_neural_data_type == 'human_eeg':
@@ -454,7 +600,7 @@ if args.human_neural_data_type == 'human_eeg' and \
                 # y-axis parameters
                 if animal == 'macaque_utah_array':
                     axs[0].set_ylabel('Macaque time (ms)', fontsize=fontsize)
-                elif animal == 'mice_2pc':
+                elif animal == 'mouse_2pc':
                     axs[0].set_ylabel('Mouse time (ms)', fontsize=fontsize)
                 axs[0].set_ylim(bottom=extent[2], top=extent[3])
 

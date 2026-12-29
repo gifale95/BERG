@@ -37,9 +37,6 @@ echo hemisphere: $hemisphere
 echo model: $model
 echo encoding_model: $encoding_model
 
-# Wait a bit so it doesn't crash
-sleep 8
-
 # Activate the Anaconda environment
 source /home/giffordale95/anaconda3/etc/profile.d/conda.sh
 conda activate berg

@@ -78,7 +78,7 @@ for s, sub in enumerate(tqdm(args.fmri_subjects)):
     lh_idx = metadata[s]['fmri']['lh_ncsnr'] >= args.ncsnr_threshold
     rh_idx = metadata[s]['fmri']['rh_ncsnr'] >= args.ncsnr_threshold
 
-    # Threshold the retinotopic maps
+    # Threshold the RSA scores
     lh = lh_rsa[s]
     lh[~lh_idx] = np.nan
     rh = rh_rsa[s]
