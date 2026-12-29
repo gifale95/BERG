@@ -9,8 +9,9 @@ are left transparent.
 
 For human EEG, the RSA correlation and partial correlation scores are plotted
 as time courses if using time-averaged animal data (one plot for each animal
-species, with one curve for each animal ROI), or as heatmaps if using
-time-resolved animal data (one plot for each animal ROI).
+species, with one curve for each animal ROI, and with bootstrapped 95%
+confidence intervals across EEG subjects), or as heatmaps if using time-resolved
+animal data (one plot for each animal ROI).
 
 All scores are averaged across human subjects, and across macaques or mouse scan
 sessions, ignoring the NaN scores.
@@ -71,9 +72,9 @@ images : str
     If 'tvsd', use the 100 testing images from TVSD.
     If 'things_eeg_2', use the 200 testing images from THINGS EEG2.
     If 'nsd', use the 515 testing images from NSD.
-n_iter : int
+eeg_n_iter : int
     Amount of iterations for creating the EEG confidence intervals bootstrapped
-    distribution.
+    distribution. Only used for human EEG and time-averaged animal data.
 berg_dir : str
     Directory of the BERG.
 nsd_dir : str
@@ -88,6 +89,7 @@ import numpy as np
 import pandas as pd
 import nibabel as nib
 from scipy import ndimage
+from sklearn.utils import resample
 from tqdm import tqdm
 import cortex
 import matplotlib
@@ -115,7 +117,7 @@ parser.add_argument('--animal_time', type=str, default='averaged')
 parser.add_argument('--shared_limits', type=int, default=0)
 parser.add_argument('--macaque_time_step', type=int, default=10)
 parser.add_argument('--images', type=str, default='tvsd')
-parser.add_argument('--eeg_n_iter', type=int, default=1000)
+parser.add_argument('--eeg_n_iter', type=int, default=100000)
 parser.add_argument('--berg_dir', type=str, default='/scratch/giffordale95/projects/brain-encoding-response-generator')
 parser.add_argument('--nsd_dir', type=str, default='/scratch/ccn_datasets/natural-scenes-dataset')
 args, unknown = parser.parse_known_args()
@@ -124,6 +126,10 @@ print('>>> Plot the RSA results <<<')
 print('\nInput arguments:')
 for key, val in vars(args).items():
     print('{:16} {}'.format(key, val))
+
+# Set random seed for reproducible results
+seed = 20200220
+np.random.seed(seed)
 
 
 # =============================================================================
@@ -149,6 +155,7 @@ animals = {
 }
 
 rsa = {}
+rsa_eeg_subjects = {}
 animal_rois = {}
 animal_times = {}
 for animal, animal_model in animals.items():
@@ -178,6 +185,11 @@ for animal, animal_model in animals.items():
             for roi in animal_rois[animal]:
                 rsa[score_type,animal,roi] = np.nanmean(scores[roi], (0, 2))
                 # Shape: (n_human_times,) or (n_human_times, n_animal_times)
+                # Keep the scores of the single EEG subjects for the CIs
+                if args.animal_time == 'averaged':
+                    rsa_eeg_subjects[score_type,animal,roi] = \
+                        np.nanmean(scores[roi], 2)
+                    # Shape: (n_human_subjects, n_human_times)
 
     # Get the animal time points (in milliseconds)
     if args.animal_time == 'resolved':
@@ -196,72 +208,99 @@ if args.human_neural_data_type == 'human_eeg':
 
 
 # =============================================================================
+# Bootstrap the EEG confidence intervals (CIs)
+# =============================================================================
+# The CIs are only computed for the time-averaged animal data, across EEG
+# subjects
+ci_rsa = {}
+if args.human_neural_data_type == 'human_eeg' and \
+    args.animal_time == 'averaged':
+
+    # Resample the EEG subjects with replacement. The same resampled subjects
+    # are used for all score types, animals and animal ROIs
+    n_sub = len(results['human_metadata'])
+    idx_all = [resample(np.arange(n_sub)) for i in range(args.eeg_n_iter)]
+
+    for key, scores in tqdm(rsa_eeg_subjects.items()):
+        rsa_dist = np.zeros((args.eeg_n_iter, len(human_times)))
+        for i, idx in enumerate(idx_all):
+            rsa_dist[i] = np.mean(scores[idx], 0)
+        ci_rsa[key] = np.zeros((2, len(human_times)))
+        ci_rsa[key][0] = np.percentile(rsa_dist, 2.5, axis=0)
+        ci_rsa[key][1] = np.percentile(rsa_dist, 97.5, axis=0)
+        del rsa_dist
+
+
+# =============================================================================
 # Load the searchlight RSA results, and average them across subjects
 # =============================================================================
-# Empty searchlight RSA results dictionaries
-macaque_rois = ['V1', 'V4', 'IT']
-mouse_rois = ['V1', 'LM', 'AL', 'RL']
-lh_rsa_searchlight = {}
-rh_rsa_searchlight = {}
-for mac_roi in macaque_rois:
-    lh_rsa_searchlight[('macaque', mac_roi)] = []
-    rh_rsa_searchlight[('macaque', mac_roi)] = []
-for mou_roi in mouse_rois:
-    lh_rsa_searchlight[('mouse', mou_roi)] = []
-    rh_rsa_searchlight[('mouse', mou_roi)] = []
+if args.human_neural_data_type == 'human_fmri':
 
-# Load the searchlight RSA results
-fmri_metadata = []
-for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
-    data_dir = os.path.join(args.berg_dir,
-        'cross_species_functional_comparison', 'rsa',
-        'searchlight_rsa_results', f'images-{args.images}',
-        f'macaque-{args.macaque_encoding_model}_mouse-{args.mouse_encoding_model}')
-    lh_data = np.load(os.path.join(data_dir,
-        f'searchlight_rsa_fmri_sub-{sub:02d}_lh.npy'), allow_pickle=True).item()
-    rh_data = np.load(os.path.join(data_dir,
-        f'searchlight_rsa_fmri_sub-{sub:02d}_rh.npy'), allow_pickle=True).item()
-
-    # Average the results across macaque subjects
+    # Empty searchlight RSA results dictionaries
+    macaque_rois = ['V1', 'V4', 'IT']
+    mouse_rois = ['V1', 'LM', 'AL', 'RL']
+    lh_rsa_searchlight = {}
+    rh_rsa_searchlight = {}
     for mac_roi in macaque_rois:
-        lh_res = []
-        rh_res = []
-        for mac_sub in args.macaque_subjects:
-            if ('macaque', mac_sub, mac_roi) in lh_data['rsa'].keys():
-                lh_res.append(lh_data['rsa'][('macaque',mac_sub,mac_roi)])
-                rh_res.append(rh_data['rsa'][('macaque',mac_sub,mac_roi)])
-        lh_rsa_searchlight[('macaque', mac_roi)].append(
-            np.nanmean(lh_res, axis=0))
-        rh_rsa_searchlight[('macaque', mac_roi)].append(
-            np.nanmean(rh_res, axis=0))
-        del lh_res, rh_res
-
-    # Average the results across mouse scan sessions
+        lh_rsa_searchlight[('macaque', mac_roi)] = []
+        rh_rsa_searchlight[('macaque', mac_roi)] = []
     for mou_roi in mouse_rois:
-        lh_res = []
-        rh_res = []
-        for mou_scan in args.mouse_scan_sessions:
-            if ('mouse', mou_scan, mou_roi) in lh_data['rsa'].keys():
-                lh_res.append(lh_data['rsa'][('mouse', mou_scan, mou_roi)])
-                rh_res.append(rh_data['rsa'][('mouse', mou_scan, mou_roi)])
-        lh_rsa_searchlight[('mouse', mou_roi)].append(
-            np.nanmean(lh_res, axis=0))
-        rh_rsa_searchlight[('mouse', mou_roi)].append(
-            np.nanmean(rh_res, axis=0))
-        del lh_res, rh_res
+        lh_rsa_searchlight[('mouse', mou_roi)] = []
+        rh_rsa_searchlight[('mouse', mou_roi)] = []
 
-# NCSNR vertex thresholding
-for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
-    lh_idx = fmri_metadata[s]['fmri']['lh_ncsnr'] >= args.ncsnr_threshold
-    rh_idx = fmri_metadata[s]['fmri']['rh_ncsnr'] >= args.ncsnr_threshold
+    # Load the searchlight RSA results
+    fmri_metadata = []
+    for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
+        data_dir = os.path.join(args.berg_dir,
+            'cross_species_functional_comparison', 'rsa',
+            'searchlight_rsa_results', f'images-{args.images}',
+            f'macaque-{args.macaque_encoding_model}_mouse-{args.mouse_encoding_model}')
+        lh_data = np.load(os.path.join(data_dir,
+            f'searchlight_rsa_fmri_sub-{sub:02d}_lh.npy'), allow_pickle=True).item()
+        rh_data = np.load(os.path.join(data_dir,
+            f'searchlight_rsa_fmri_sub-{sub:02d}_rh.npy'), allow_pickle=True).item()
+        fmri_metadata.append(lh_data['metadata_fmri'])
+
+        # Average the results across macaque subjects
+        for mac_roi in macaque_rois:
+            lh_res = []
+            rh_res = []
+            for mac_sub in args.macaque_subjects:
+                if ('macaque', mac_sub, mac_roi) in lh_data['rsa'].keys():
+                    lh_res.append(lh_data['rsa'][('macaque',mac_sub,mac_roi)])
+                    rh_res.append(rh_data['rsa'][('macaque',mac_sub,mac_roi)])
+            lh_rsa_searchlight[('macaque', mac_roi)].append(
+                np.nanmean(lh_res, axis=0))
+            rh_rsa_searchlight[('macaque', mac_roi)].append(
+                np.nanmean(rh_res, axis=0))
+            del lh_res, rh_res
+
+        # Average the results across mouse scan sessions
+        for mou_roi in mouse_rois:
+            lh_res = []
+            rh_res = []
+            for mou_scan in args.mouse_scan_sessions:
+                if ('mouse', mou_scan, mou_roi) in lh_data['rsa'].keys():
+                    lh_res.append(lh_data['rsa'][('mouse', mou_scan, mou_roi)])
+                    rh_res.append(rh_data['rsa'][('mouse', mou_scan, mou_roi)])
+            lh_rsa_searchlight[('mouse', mou_roi)].append(
+                np.nanmean(lh_res, axis=0))
+            rh_rsa_searchlight[('mouse', mou_roi)].append(
+                np.nanmean(rh_res, axis=0))
+            del lh_res, rh_res
+
+    # NCSNR vertex thresholding
+    for s, sub in enumerate(tqdm(args.human_fmri_subjects)):
+        lh_idx = fmri_metadata[s]['fmri']['lh_ncsnr'] >= args.ncsnr_threshold
+        rh_idx = fmri_metadata[s]['fmri']['rh_ncsnr'] >= args.ncsnr_threshold
+        for key in lh_rsa_searchlight.keys():
+            lh_rsa_searchlight[key][s][~lh_idx] = np.nan
+            rh_rsa_searchlight[key][s][~rh_idx] = np.nan
+
+    # Average the RSA scores across human fMRI subjects
     for key in lh_rsa_searchlight.keys():
-        lh_rsa_searchlight[key][s][~lh_idx] = np.nan
-        rh_rsa_searchlight[key][s][~rh_idx] = np.nan
-
-# Average the RSA scores across human fMRI subjects
-for key in lh_rsa_searchlight.keys():
-    lh_rsa_searchlight[key] = np.nanmean(lh_rsa_searchlight[key], 0)
-    rh_rsa_searchlight[key] = np.nanmean(rh_rsa_searchlight[key], 0)
+        lh_rsa_searchlight[key] = np.nanmean(lh_rsa_searchlight[key], 0)
+        rh_rsa_searchlight[key] = np.nanmean(rh_rsa_searchlight[key], 0)
 
 
 # =============================================================================
@@ -277,8 +316,13 @@ for score_type in score_types.keys():
             limit_animals = list(animals.keys())
         elif args.shared_limits == 0:
             limit_animals = [animal]
-        all_scores = np.concatenate([rsa[score_type,a,roi].flatten()
-            for a in limit_animals for roi in animal_rois[a]])
+        all_scores = [rsa[score_type,a,roi].flatten()
+            for a in limit_animals for roi in animal_rois[a]]
+        # Include the CIs, so that they are not cut off
+        all_scores += [ci_rsa[score_type,a,roi].flatten()
+            for a in limit_animals for roi in animal_rois[a]
+            if (score_type, a, roi) in ci_rsa]
+        all_scores = np.concatenate(all_scores)
         # If all scores are NaN, plot empty surfaces, curves and heatmaps
         if np.all(np.isnan(all_scores)):
             all_scores = np.array([0, 1])
@@ -532,6 +576,11 @@ if args.human_neural_data_type == 'human_eeg' and \
             for r, roi in enumerate(animal_rois[animal]):
                 axs[0].plot(human_times, rsa[score_type,animal,roi],
                     color=colors[r], linewidth=2, label=roi)
+
+                # Plot the confidence intervals
+                ci = ci_rsa[score_type,animal,roi]
+                axs[0].fill_between(human_times, ci[1], ci[0], color=colors[r],
+                    alpha=.2)
 
             # x-axis parameters
             axs[0].set_xlabel('Time (ms)', fontsize=fontsize)

@@ -2,7 +2,7 @@
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
 #SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-03_rsa_fmri_searchlight
 #SBATCH --mail-type=end
-#SBATCH --mem=4000
+#SBATCH --mem=1000
 #SBATCH --time=02:00:00
 #SBATCH --qos=extended
 
