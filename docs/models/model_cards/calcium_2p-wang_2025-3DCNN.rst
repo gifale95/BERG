@@ -148,13 +148,18 @@ Input
    * - Type
      - ``numpy.ndarray``
    * - Shape
-     - ``[n_frames, height, width] or [n_batches, n_frames, height, width]``
+     - ``[n_frames, 144, 256] or [n_batches, n_frames, 144, 256]``
    * - Description
      - | The input should be a sequence of grayscale video frames, or a batch of video sequences.
        | - Single video: shape [n_frames, height, width]
        | - Batch of videos: shape [n_batches, n_frames, height, width]
    * - Constraints
-     - * Frame values should be integers in range [0, 255].
+     - * Frame values must be integers in range [0, 255].
+       * Frames must be exactly 144×256 pixels (height × width), the size of the videos used to train the model. Any other size raises an error.
+       * The suggested aspect ratio is 9:16 (height:width), like the monitor used in the experiments. Stimuli with other aspect ratios (e.g., square images) should be cropped or padded to 9:16 before resizing, not stretched.
+       * Minimum recommended stimulus size before resizing: 144×256 pixels.
+       * The input must have 3 (single video) or 4 (batch of videos) dimensions, with at least one frame, and the same number of frames for all videos of a batch. Single images [height, width] raise an error, and must first be repeated across frames.
+       * The input must not have a color channel dimension. Channel-last inputs [..., height, width, channels] raise an error. Channel-first RGB images [batch_size, 3, 144, 256] raise no error, but are wrongly read as videos of 3 frames.
        * The model should take videos at about 30 frames per second (i.e., 30 Hz).
 
 Output
