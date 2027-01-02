@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-04_plot_rsa__fmri_animal_time-averaged
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-01_rsa-04_plot_rsa__fmri_animal_time-averaged
 #SBATCH --mail-type=end
 #SBATCH --mem=5000
 #SBATCH --time=00:20:00
@@ -24,7 +24,7 @@ source /home/giffordale95/anaconda3/etc/profile.d/conda.sh
 conda activate berg
 
 # Change to the .py script directory
-cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
+cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/01_rsa
 
 # Run the job
 python 04_plot_rsa.py \

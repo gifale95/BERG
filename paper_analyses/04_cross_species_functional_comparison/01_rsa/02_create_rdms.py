@@ -86,6 +86,10 @@ images : str
     If 'tvsd', use the 100 testing images from TVSD.
     If 'things_eeg_2', use the 200 testing images from THINGS EEG2.
     If 'nsd', use the 515 testing images from NSD.
+    If 'object_decoding', use the 400 images from the in silico capture of EEG
+    object decoding analysis.
+    If 'kriegeskorte_2008', use the 92 images from Kriegeskorte et al. (2008).
+    If 'bao_2020', use 500 images from Bao et al. (2020).
 berg_dir : str
     Directory of the BERG.
 nsd_dir : str

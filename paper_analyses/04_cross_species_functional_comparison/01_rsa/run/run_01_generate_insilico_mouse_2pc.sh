@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-01_generate_insilico_mouse_2pc
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-01_rsa-01_generate_insilico_mouse_2pc
 #SBATCH --mail-type=end
 #SBATCH --mem=5000
 #SBATCH --time=02:00:00
@@ -30,7 +30,7 @@ source /home/giffordale95/anaconda3/etc/profile.d/conda.sh
 conda activate berg
 
 # Change to the .py script directory
-cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
+cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/01_rsa
 
 # Run the job
 python 01_generate_insilico_mouse_2pc.py --scan_session $scan_session --images $images

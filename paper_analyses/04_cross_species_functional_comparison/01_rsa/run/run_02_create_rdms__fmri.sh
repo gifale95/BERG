@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-04_plot_rsa__fmri_animal_time-resolved
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-01_rsa-02_create_rdms__fmri
 #SBATCH --mail-type=end
-#SBATCH --mem=5000
-#SBATCH --time=02:00:00
+#SBATCH --mem=2000
+#SBATCH --time=00:10:00
 #SBATCH --qos=extended
 
 # Create the parameters combinations
@@ -24,13 +24,7 @@ source /home/giffordale95/anaconda3/etc/profile.d/conda.sh
 conda activate berg
 
 # Change to the .py script directory
-cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
+cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/01_rsa
 
 # Run the job
-python 04_plot_rsa.py \
-    --human_neural_data_type 'human_fmri' \
-    --human_encoding_model 'fmri-nsd_fsaverage-huze' \
-    --macaque_encoding_model 'utah_array-tvsd-vit_b_32' \
-    --mouse_encoding_model 'calcium_2p-wang_2025-3DCNN' \
-    --animal_time 'resolved' \
-    --images $images
+python 02_create_rdms.py --neural_data_type 'human_fmri' --encoding_model 'fmri-nsd_fsaverage-huze' --images $images

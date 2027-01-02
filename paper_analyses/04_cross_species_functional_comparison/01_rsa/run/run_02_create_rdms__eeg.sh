@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --mail-user=giffordale95@zedat.fu-berlin.de
-#SBATCH --job-name=berg-04_cross_species_functional_comparison-rsa-02_create_rdms__eeg_nsd
+#SBATCH --job-name=berg-04_cross_species_functional_comparison-01_rsa-02_create_rdms__eeg
 #SBATCH --mail-type=end
 #SBATCH --mem=2000
 #SBATCH --time=30:00:00
@@ -11,7 +11,7 @@ declare -a human_eeg_subject_all
 declare -a images_all
 index=0
 for s in '1' '2' '3' '4' '5' '6' '7' '8' '9' '10' ; do
-    for i in 'nsd' ; do
+    for i in 'tvsd' 'things_eeg_2' 'nsd' ; do
         human_eeg_subject_all[$index]=$s
         images_all[$index]=$i
         ((index=index+1))
@@ -30,7 +30,7 @@ source /home/giffordale95/anaconda3/etc/profile.d/conda.sh
 conda activate berg
 
 # Change to the .py script directory
-cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/rsa
+cd /home/giffordale95/projects/brain-encoding-response-generator/github/BERG/paper_analyses/04_cross_species_functional_comparison/01_rsa
 
 # Run the job
 python 02_create_rdms.py --neural_data_type 'human_eeg' --encoding_model 'eeg-things_eeg_2-dinov2l' --human_eeg_subject $human_eeg_subject --images $images
